@@ -42,4 +42,4 @@ Changelog
    2026.11.19 Csapatépítő esemény: szalagavató.		
    2026.11.24 Csapatmunkát, gondolkodást fejlesztő DEIK versenyfeladatokon való munka.				
    2026.11.27 Overleaf alap.
-   2026.11.28 Admin felület LOGIN rész optimalizálás, artist törlés optimalizálás, +adatok felvitele (részben történt feltöltés).
+   2026.11.28 Admin felület LOGIN rész optimalizálás, artist törlés optimalizálás, +adatok felvitele (adatbázis feltöltés történt, az artiston végrehajtott optimalizálást, a többi táblára is ki kell még terjeszteni).
