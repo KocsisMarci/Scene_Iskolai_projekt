@@ -40,3 +40,5 @@ Changelog
 	    Adatbázis refreshtokens tábla létrehozása a működő loginhoz	(scene_db 1.4)
 
    2026.11.19 Csapatépítő esemény: szalagavató		
+   2026.11.27 Overleaf alap
+   2026.11.28  Admin felület LOGIN rész optimalizálás, artist törlés optimalizálás, +adatok felvitele (feltöltés még nem történt).
