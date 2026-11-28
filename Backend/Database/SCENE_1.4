@@ -2,10 +2,10 @@
 -- version 5.2.1
 -- https://www.phpmyadmin.net/
 --
--- Gép: 127.0.0.1
--- Létrehozás ideje: 2026. Nov 12. 14:00
+-- Gép: 127.0.0.1:3307
+-- Létrehozás ideje: 2026. Nov 28. 21:58
 -- Kiszolgáló verziója: 10.4.32-MariaDB
--- PHP verzió: 8.2.12
+-- PHP verzió: 8.0.30
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -36,6 +36,15 @@ CREATE TABLE `artists` (
   `Genre` enum('Musician','DJ','Dancer','Comedian','Magician','Speaker','Organization','AnimalShow','Workshop','Other') NOT NULL DEFAULT 'Other'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- A tábla adatainak kiíratása `artists`
+--
+
+INSERT INTO `artists` (`ArtistId`, `Name`, `Bio`, `ImageUrl`, `SocialLinks`, `Genre`) VALUES
+(1, 'Elektromos Vihar', 'Energikus budapesti alternatív rock zenekar, teltházas klubkoncertekkel.', 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?w=600', '{\"instagram\":\"@elektromosvihar\"}', 'Musician'),
+(2, 'Kovács Ádám (Stand-up)', 'Országosan ismert humorista, a hétköznapi abszurditások mestere.', 'https://images.unsplash.com/photo-1527224857830-43a7acc85260?w=600', '{\"youtube\":\"@kovacsadamhumor\"}', 'Comedian'),
+(3, 'DJ Nova (Szabad)', 'Melodic techno és house DJ. Nincs még fellépése (sárga ablak teszt).', 'https://images.unsplash.com/photo-1571266028243-3716f02d2d2e?w=600', '{\"soundcloud\":\"@djnova\"}', 'DJ');
+
 -- --------------------------------------------------------
 
 --
@@ -49,6 +58,15 @@ CREATE TABLE `bookings` (
   `Status` enum('Interested','Going','Cancelled') NOT NULL DEFAULT 'Interested',
   `CreatedAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- A tábla adatainak kiíratása `bookings`
+--
+
+INSERT INTO `bookings` (`BookingId`, `UserId`, `EventId`, `Status`, `CreatedAt`) VALUES
+(1, 2, 4, 'Going', '2026-11-28 21:45:52'),
+(2, 3, 4, 'Interested', '2026-11-28 21:45:52'),
+(3, 3, 6, 'Going', '2026-11-28 21:45:52');
 
 -- --------------------------------------------------------
 
@@ -66,6 +84,13 @@ CREATE TABLE `eventphotos` (
   `UploadedAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+--
+-- A tábla adatainak kiíratása `eventphotos`
+--
+
+INSERT INTO `eventphotos` (`PhotoId`, `UserId`, `EventId`, `ImageUrl`, `XPAwarded`, `Status`, `UploadedAt`) VALUES
+(1, 2, 4, 'https://images.unsplash.com/photo-1459749411175-04bf5292ceea?w=600', 50, 'Approved', '2026-11-28 21:45:52');
+
 -- --------------------------------------------------------
 
 --
@@ -80,6 +105,13 @@ CREATE TABLE `eventreviews` (
   `Comment` text DEFAULT NULL,
   `CreatedAt` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- A tábla adatainak kiíratása `eventreviews`
+--
+
+INSERT INTO `eventreviews` (`ReviewId`, `EventId`, `UserId`, `Rating`, `Comment`, `CreatedAt`) VALUES
+(1, 4, 2, 5, 'Fantasztikus hangosítás és brutál jó hangulat volt!', '2026-11-28 21:45:52');
 
 -- --------------------------------------------------------
 
@@ -113,7 +145,7 @@ CREATE TABLE `events` (
 INSERT INTO `events` (`EventId`, `Name`, `Description`, `Location`, `Latitude`, `Longitude`, `StartDate`, `EndDate`, `Category`, `CoverImageUrl`, `MaxCapacity`, `Status`, `CreatedByUserId`, `CreatedAt`, `UpdatedAt`, `OrganizerId`) VALUES
 (4, 'Rock Koncert 2026', 'Az év legzúzosabb rock bulija élő zenekarral, fergeteges hangulattal és látványos fénytechnikával.', 'Budapest Park', NULL, NULL, '2026-06-15 20:00:00', '2026-06-15 23:30:00', 'Koncert', 'https://images.unsplash.com/photo-1470225620780-dba8ba36b745?auto=format&fit=crop&w=600&q=80', 500, '', NULL, '2026-11-04 16:35:30', '2026-11-04 16:35:30', 1),
 (5, 'Modern Művészeti Kiállítás', 'Fiatal tehetséges festők és szobrászok modern kiállítása a kortárs művészet kedvelőinek.', 'Művészetek Múzeuma, Miskolc', NULL, NULL, '2026-07-01 10:00:00', '2026-07-01 18:00:00', 'Kiállítás', 'https://images.unsplash.com/photo-1536924940846-227afb31e2a5?auto=format&fit=crop&w=600&q=80', 150, '', NULL, '2026-11-04 16:35:30', '2026-11-04 16:35:30', 1),
-(6, 'Stand-up Comedy Est', '', 'Kulturális Központ', NULL, NULL, '2026-07-20 19:00:00', '0001-01-01 00:00:00', 'Szórakozás és nevetés', 'https://images.unsplash.com/photo-1585699324551-f6c309eedf7b?auto=format&fit=crop&w=600&q=80', 0, '', NULL, '2026-11-04 16:35:30', '2026-11-12 11:55:26', 1),
+(6, 'Stand-up Comedy Est', 'Humoros este ismert előadókkal.', 'Kulturális Központ', NULL, NULL, '2026-07-20 19:00:00', '2026-07-20 22:00:00', 'Szórakozás', NULL, 150, 'Published', NULL, '2026-11-28 21:45:52', '2026-11-28 21:45:52', 1),
 (7, '', '', '', NULL, NULL, '2026-11-12 00:00:00', '0001-01-01 00:00:00', '', NULL, 0, 'Published', NULL, '2026-11-12 11:52:05', '2026-11-12 11:52:05', 1);
 
 -- --------------------------------------------------------
@@ -127,6 +159,14 @@ CREATE TABLE `eventvendors` (
   `VendorId` int(10) UNSIGNED NOT NULL,
   `SpotLabel` varchar(50) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- A tábla adatainak kiíratása `eventvendors`
+--
+
+INSERT INTO `eventvendors` (`EventId`, `VendorId`, `SpotLabel`) VALUES
+(4, 1, 'A-01 Stand'),
+(4, 2, 'B-04 Pult');
 
 -- --------------------------------------------------------
 
@@ -142,6 +182,14 @@ CREATE TABLE `performances` (
   `StartTime` datetime NOT NULL,
   `EndTime` datetime NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- A tábla adatainak kiíratása `performances`
+--
+
+INSERT INTO `performances` (`PerformanceId`, `EventId`, `ArtistId`, `StageName`, `StartTime`, `EndTime`) VALUES
+(1, 4, 1, 'Nagyszínpad', '2026-06-15 20:30:00', '2026-06-15 22:30:00'),
+(2, 6, 2, 'Kamaraterem', '2026-07-20 19:30:00', '2026-07-20 21:00:00');
 
 -- --------------------------------------------------------
 
@@ -167,7 +215,12 @@ INSERT INTO `refreshtokens` (`RefreshTokenId`, `UserId`, `Token`, `ExpiresAt`, `
 (2, 1, 'fkdMjiit172yexKF8h+f3sZPB4UT01oIk6Tqkiu5aiv+SqkmyFyLdYy/yY61dk2grenHOoZOC9i25nD6FByLaw==', '2026-11-19 10:55:10.499320', 0, '2026-11-12 10:55:10.499401'),
 (3, 1, '87G4hsbafFV2XQ22mmzmyjjzOzcyzjxxHjI+1rlqOyGclACEch9zAxW92M4CBovucu0lqP/3Q1jWWtdxSaxt3g==', '2026-11-19 12:11:07.011331', 0, '2026-11-12 12:11:07.011421'),
 (4, 1, 'PZn25n3O/soepFtMjAUp3XIlJji/ljqCvuAhyHHyBWh6R3XkpX8xVnKhlG6lnYnu36KdvrqI6KZJO3hgVdKasw==', '2026-11-19 12:21:27.497096', 0, '2026-11-12 12:21:27.497189'),
-(5, 1, 'MiNygDEdSHopw3oBafdUtO9ehBB31+JqhLyUQfxUPZ7Y4JFqrcv5jOgnTsvwcHWLJknQnYB1hLa+3eAv6w4Kuw==', '2026-11-19 12:33:08.898828', 0, '2026-11-12 12:33:08.898906');
+(5, 1, 'MiNygDEdSHopw3oBafdUtO9ehBB31+JqhLyUQfxUPZ7Y4JFqrcv5jOgnTsvwcHWLJknQnYB1hLa+3eAv6w4Kuw==', '2026-11-19 12:33:08.898828', 0, '2026-11-12 12:33:08.898906'),
+(6, 1, 'Nuc0HqVG8IgWcXG0Cp7miJuvzJXPvUg+F4+yaaFZ+9T52JsinmRrSUSo+ZTsNlOL2Ys0b26SmnUv36bGBK6log==', '2026-12-05 17:20:47.733345', 0, '2026-11-28 17:20:47.733468'),
+(7, 1, 'lvLY2flhXs5pRLNxhF2HHjzs5aKCFjOddsd3cx8SqQvE6Yyia6SwGKeg4gz0eHG5M/8vkO7rG/EgVu4qHtnp1g==', '2026-12-05 17:23:05.885960', 0, '2026-11-28 17:23:05.885961'),
+(8, 1, 'CXwlOHifo+VzPBav4jPDocCEtEO1ZdGYvmdlh/dMTYx5FjxngfMJkyCQ94nSPKsMsJGRI2lNdzbD95vouLJCEg==', '2026-12-05 20:22:45.399948', 0, '2026-11-28 20:22:45.400130'),
+(9, 1, 'l/jruVJhFvyOlnuFlps4R+np0wV2ahgNA8PDfpaWHvzCm9fBA4QN3DZV8YyH5wiJjTmZWRJqF42krPECw7wy2A==', '2026-12-05 20:42:51.369820', 0, '2026-11-28 20:42:51.369961'),
+(10, 1, 'D1IWA4J/3xE7Ig43aFofB4zaTTOXeSobVzQ/lhoEU0/1VZjlWlnFDR78ajKvEF6NDPpFNSOLfZHbiVJsdLbjAQ==', '2026-12-05 20:50:43.622663', 0, '2026-11-28 20:50:43.622797');
 
 -- --------------------------------------------------------
 
@@ -196,7 +249,10 @@ CREATE TABLE `users` (
 --
 
 INSERT INTO `users` (`UserId`, `Username`, `Email`, `PasswordHash`, `DisplayName`, `AvatarLevel`, `CurrentXP`, `AvatarImageUrl`, `Bio`, `Role`, `IsActive`, `CreatedAt`, `UpdatedAt`) VALUES
-(1, 'admin', 'admin@scene.hu', '$2a$11$gKt33ZoW2Mms.GOhyrSBi.O8GpSAlbB7VUl1Ad0u1tShvoPC8JsQm', NULL, 1, 0, NULL, NULL, 'Admin', 1, '2026-11-05 14:06:50', '2026-11-05 14:06:50');
+(1, 'admin', 'admin@scene.hu', '$2a$11$gKt33ZoW2Mms.GOhyrSBi.O8GpSAlbB7VUl1Ad0u1tShvoPC8JsQm', NULL, 1, 0, NULL, NULL, 'Admin', 1, '2026-11-05 14:06:50', '2026-11-05 14:06:50'),
+(2, 'kovacs_bence', 'bence.kovacs@example.hu', '$2a$11$gKt33ZoW2Mms.GOhyrSBi.O8GpSAlbB7VUl1Ad0u1tShvoPC8JsQm', 'Kovács Bence', 4, 1250, NULL, 'Koncert- és fesztiválrajongó Budapestről.', 'User', 1, '2026-11-28 21:45:21', '2026-11-28 21:45:21'),
+(3, 'nagy_eszter', 'eszter.nagy@example.hu', '$2a$11$gKt33ZoW2Mms.GOhyrSBi.O8GpSAlbB7VUl1Ad0u1tShvoPC8JsQm', 'Nagy Eszter', 2, 420, NULL, 'Szeretem a stand-up esteket és a kiállításokat.', 'User', 1, '2026-11-28 21:45:21', '2026-11-28 21:45:21'),
+(4, 'toth_gabor', 'gabor.toth@example.hu', '$2a$11$gKt33ZoW2Mms.GOhyrSBi.O8GpSAlbB7VUl1Ad0u1tShvoPC8JsQm', 'Tóth Gábor', 1, 50, NULL, 'Még nincs semmilyen aktivitása (sima törlés teszteléséhez).', 'User', 1, '2026-11-28 21:45:21', '2026-11-28 21:45:21');
 
 -- --------------------------------------------------------
 
@@ -213,6 +269,15 @@ CREATE TABLE `vendors` (
   `ContactPhone` varchar(30) DEFAULT NULL,
   `ImageUrl` varchar(255) DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+--
+-- A tábla adatainak kiíratása `vendors`
+--
+
+INSERT INTO `vendors` (`VendorId`, `Name`, `VendorType`, `Description`, `ContactEmail`, `ContactPhone`, `ImageUrl`) VALUES
+(1, 'Kézműves Burger & Grill', 'Étel / Ital', 'Frissen sült kézműves hamburgerek és házi limonádék.', 'info@kezmuvesburger.hu', '+36 30 123 4567', NULL),
+(2, 'Rock Merch Pult', 'Ajándéktárgy', 'Hivatalos zenekari pólók, kitűzők és poszterek.', 'shop@rockmerch.hu', '+36 20 987 6543', NULL),
+(3, 'Szabad Árus Kft.', 'Egyéb', 'Még nincs eseményhez rendelve.', 'info@szabadarus.hu', '+36 70 555 4433', NULL);
 
 -- --------------------------------------------------------
 
@@ -324,25 +389,25 @@ ALTER TABLE `xptransactions`
 -- AUTO_INCREMENT a táblához `artists`
 --
 ALTER TABLE `artists`
-  MODIFY `ArtistId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `ArtistId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT a táblához `bookings`
 --
 ALTER TABLE `bookings`
-  MODIFY `BookingId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `BookingId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT a táblához `eventphotos`
 --
 ALTER TABLE `eventphotos`
-  MODIFY `PhotoId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `PhotoId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT a táblához `eventreviews`
 --
 ALTER TABLE `eventreviews`
-  MODIFY `ReviewId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `ReviewId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
 
 --
 -- AUTO_INCREMENT a táblához `events`
@@ -354,25 +419,25 @@ ALTER TABLE `events`
 -- AUTO_INCREMENT a táblához `performances`
 --
 ALTER TABLE `performances`
-  MODIFY `PerformanceId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `PerformanceId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
 
 --
 -- AUTO_INCREMENT a táblához `refreshtokens`
 --
 ALTER TABLE `refreshtokens`
-  MODIFY `RefreshTokenId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `RefreshTokenId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT a táblához `users`
 --
 ALTER TABLE `users`
-  MODIFY `UserId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=2;
+  MODIFY `UserId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
 
 --
 -- AUTO_INCREMENT a táblához `vendors`
 --
 ALTER TABLE `vendors`
-  MODIFY `VendorId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT;
+  MODIFY `VendorId` int(10) UNSIGNED NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT a táblához `xptransactions`
@@ -388,8 +453,8 @@ ALTER TABLE `xptransactions`
 -- Megkötések a táblához `bookings`
 --
 ALTER TABLE `bookings`
-  ADD CONSTRAINT `fk_Bookings_Event` FOREIGN KEY (`EventId`) REFERENCES `events` (`EventId`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_Bookings_User` FOREIGN KEY (`UserId`) REFERENCES `users` (`UserId`) ON DELETE CASCADE;
+  ADD CONSTRAINT `fk_Bookings_Event` FOREIGN KEY (`EventId`) REFERENCES `events` (`EventId`),
+  ADD CONSTRAINT `fk_Bookings_User` FOREIGN KEY (`UserId`) REFERENCES `users` (`UserId`);
 
 --
 -- Megkötések a táblához `eventphotos`
@@ -415,15 +480,15 @@ ALTER TABLE `events`
 -- Megkötések a táblához `eventvendors`
 --
 ALTER TABLE `eventvendors`
-  ADD CONSTRAINT `fk_EventVendors_Event` FOREIGN KEY (`EventId`) REFERENCES `events` (`EventId`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_EventVendors_Vendor` FOREIGN KEY (`VendorId`) REFERENCES `vendors` (`VendorId`) ON DELETE CASCADE;
+  ADD CONSTRAINT `fk_EventVendors_Event` FOREIGN KEY (`EventId`) REFERENCES `events` (`EventId`),
+  ADD CONSTRAINT `fk_EventVendors_Vendor` FOREIGN KEY (`VendorId`) REFERENCES `vendors` (`VendorId`);
 
 --
 -- Megkötések a táblához `performances`
 --
 ALTER TABLE `performances`
-  ADD CONSTRAINT `fk_Performances_Artist` FOREIGN KEY (`ArtistId`) REFERENCES `artists` (`ArtistId`) ON DELETE CASCADE,
-  ADD CONSTRAINT `fk_Performances_Event` FOREIGN KEY (`EventId`) REFERENCES `events` (`EventId`) ON DELETE CASCADE;
+  ADD CONSTRAINT `fk_Performances_Artist` FOREIGN KEY (`ArtistId`) REFERENCES `artists` (`ArtistId`),
+  ADD CONSTRAINT `fk_Performances_Event` FOREIGN KEY (`EventId`) REFERENCES `events` (`EventId`);
 
 --
 -- Megkötések a táblához `refreshtokens`
