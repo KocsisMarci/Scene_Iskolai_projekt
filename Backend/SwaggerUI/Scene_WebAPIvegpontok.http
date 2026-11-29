@@ -1,0 +1,6 @@
+@Scene_WebAPIvegpontok_HostAddress = http://localhost:5010
+
+GET {{Scene_WebAPIvegpontok_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

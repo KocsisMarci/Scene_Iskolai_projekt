@@ -1,0 +1,4 @@
+Hogyan érdemes elindulni a Frontend oldalon?
+React esetén: Érdemes feltelepíteni az axios csomagot és létrehozni egy központi api.js interceptort, ami minden kéréshez automatikusan hozzáadja a JWT tokent a Header-ben (Authorization: Bearer <token>).
+
+WPF C# esetén: Az System.Net.Http.HttpClient használható, ahol a bejelentkezés után elmentett tokent beállítod: client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
