@@ -43,3 +43,4 @@ Changelog
    2026.11.24 Csapatmunkát, gondolkodást fejlesztő DEIK versenyfeladatokon való munka.				
    2026.11.27 Overleaf alap.
    2026.11.28 Admin felület LOGIN rész optimalizálás, artist törlés optimalizálás, +adatok felvitele (adatbázis feltöltés történt, az artiston végrehajtott optimalizálást, a többi táblára is ki kell még terjeszteni).
+   2026.12.10 AritsController asyncba alakítása, frontend válaszok optimalizálva, ezzel is stabil alapot létrehozva a többi controllernek.
