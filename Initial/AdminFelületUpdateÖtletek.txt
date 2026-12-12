@@ -1,0 +1,7 @@
+CSV / Excel riport exportálás: Egy „Exportálás CSV-be” gomb az Események és Felhasználók táblázata fölé, amivel az admin egy kattintással lementheti a szűrt listát (például egy rendezvény résztvevői vagy fellépői névsorát) megnyitható fájlba.
+
+Képek státuszkezelése (Pending → Approved / Rejected) + XP jutalom: A fotóelőnézet mellé két gomb („Jóváhagyás (+50 XP)” és „Elutasítás”), ami átállítja a fotó Status mezőjét, és jóváhagyáskor automatikusan meghívja a backendet, hogy jóváírja a pontot a felhasználónak.
+
+Felhasználói jelentkezések (Bookings) megtekintése: Az Események alsó fülsorába egy 5. fül („Jelentkezők”), ahol az admin látja, kik nyomtak Going vagy Interested gombot az adott eseményre, és szükség esetén törölni tud egy foglalást.
+
+Billentyűparancsok és gyorskeresés (Enter / Esc): A keresőmezőkben az Enter lenyomására azonnal induljon a szűrés, az Esc pedig ürítse a szerkesztő űrlapot (ClearEditorCommand), hogy egér nélkül is villámgyorsan lehessen kezelni.
