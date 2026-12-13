@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using System.Threading.Tasks;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Scene_WebAPIvegpontok.DTOs;
@@ -19,9 +20,9 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpPost("register")]
         [AllowAnonymous]
-        public IActionResult Register([FromBody] CreateUserDto dto)
+        public async Task<IActionResult> Register([FromBody] CreateUserDto dto)
         {
-            bool siker = _authService.Register(dto, out string errorMessage);
+            var (siker, errorMessage) = await _authService.Register(dto);
             if (!siker)
             {
                 return BadRequest(errorMessage);
@@ -31,9 +32,9 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpPost("login")]
         [AllowAnonymous]
-        public IActionResult Login([FromBody] LoginDto dto)
+        public async Task<IActionResult> Login([FromBody] LoginDto dto)
         {
-            var result = _authService.Login(dto, out string errorMessage);
+            var (result, errorMessage) = await _authService.Login(dto);
             if (result == null)
             {
                 return Unauthorized(errorMessage);
@@ -43,9 +44,9 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpPost("refresh-token")]
         [AllowAnonymous]
-        public IActionResult RefreshToken([FromBody] RefreshTokenRequestDto dto)
+        public async Task<IActionResult> RefreshToken([FromBody] RefreshTokenRequestDto dto)
         {
-            var result = _authService.RefreshAccessToken(dto.RefreshToken, out string errorMessage);
+            var (result, errorMessage) = await _authService.RefreshAccessToken(dto.RefreshToken);
             if (result == null)
             {
                 return BadRequest(errorMessage);
@@ -55,9 +56,9 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpPost("revoke-token")]
         [AllowAnonymous]
-        public IActionResult RevokeToken([FromBody] RefreshTokenRequestDto dto)
+        public async Task<IActionResult> RevokeToken([FromBody] RefreshTokenRequestDto dto)
         {
-            bool siker = _authService.RevokeRefreshToken(dto.RefreshToken);
+            bool siker = await _authService.RevokeRefreshToken(dto.RefreshToken);
             if (!siker)
             {
                 return NotFound("A megadott Refresh Token nem található.");

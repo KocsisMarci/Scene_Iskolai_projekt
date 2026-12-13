@@ -5,6 +5,8 @@ using System.Linq;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.IdentityModel.Tokens;
 using BCrypt.Net;
@@ -24,21 +26,16 @@ namespace Scene_WebAPIvegpontok.Services
             _configuration = configuration;
         }
 
-        // 1. Felhasználó regisztrációja BCrypt jelszó-hasheléssel
-        public bool Register(CreateUserDto dto, out string errorMessage)
+        public async Task<(bool Success, string ErrorMessage)> Register(CreateUserDto dto)
         {
-            errorMessage = string.Empty;
-
-            if (_context.Users.Any(u => u.Username == dto.Username))
+            if (await _context.Users.AnyAsync(u => u.Username == dto.Username))
             {
-                errorMessage = "A megadott felhasználónév már foglalt.";
-                return false;
+                return (false, "A megadott felhasználónév már foglalt.");
             }
 
-            if (_context.Users.Any(u => u.Email == dto.Email))
+            if (await _context.Users.AnyAsync(u => u.Email == dto.Email))
             {
-                errorMessage = "A megadott e-mail cím már regisztrálva van.";
-                return false;
+                return (false, "A megadott e-mail cím már regisztrálva van.");
             }
 
             var now = DateTime.UtcNow;
@@ -59,40 +56,35 @@ namespace Scene_WebAPIvegpontok.Services
             };
 
             _context.Users.Add(user);
-            return _context.SaveChanges() > 0;
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, string.Empty);
         }
 
-        // 2. Bejelentkezés és Token-pár generálása
-        public TokenResponseDto? Login(LoginDto dto, out string errorMessage)
+        public async Task<(TokenResponseDto? Tokens, string ErrorMessage)> Login(LoginDto dto)
         {
-            errorMessage = string.Empty;
-
-            var user = _context.Users.FirstOrDefault(u =>
+            var user = await _context.Users.FirstOrDefaultAsync(u =>
                 u.Username == dto.UsernameOrEmail || u.Email == dto.UsernameOrEmail);
 
             if (user == null || !BCrypt.Net.BCrypt.Verify(dto.Password, user.PasswordHash))
             {
-                errorMessage = "Érvénytelen felhasználónév/e-mail vagy jelszó.";
-                return null;
+                return (null, "Érvénytelen felhasználónév/e-mail vagy jelszó.");
             }
 
             if (!user.IsActive)
             {
-                errorMessage = "Ez a fiók fel van függesztve.";
-                return null;
+                return (null, "Ez a fiók fel van függesztve.");
             }
 
-            return GenerateTokensForUser(user);
+            var tokens = await GenerateTokensForUser(user);
+            return (tokens, string.Empty);
         }
 
-        // 3. JWT Access Token + Refresh Token generálása (JAVÍTVA: UtcNow használata)
-        public TokenResponseDto GenerateTokensForUser(User user)
+        public async Task<TokenResponseDto> GenerateTokensForUser(User user)
         {
             var jwtSettings = _configuration.GetSection("Jwt");
             var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings["Key"]!));
             var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
-            // JAVÍTÁS: DateTime.UtcNow használata a DateTime.Now helyett
             var expiresAt = DateTime.UtcNow.AddMinutes(double.Parse(jwtSettings["DurationInMinutes"] ?? "60"));
 
             var claims = new List<Claim>
@@ -112,7 +104,7 @@ namespace Scene_WebAPIvegpontok.Services
             );
 
             var accessToken = new JwtSecurityTokenHandler().WriteToken(token);
-            var refreshToken = GenerateAndSaveRefreshToken(user.UserId);
+            var refreshToken = await GenerateAndSaveRefreshToken(user.UserId);
 
             return new TokenResponseDto
             {
@@ -124,8 +116,7 @@ namespace Scene_WebAPIvegpontok.Services
             };
         }
 
-        // 4. Refresh Token generálás és adatbázisba mentés (JAVÍTVA: UtcNow használata)
-        private string GenerateAndSaveRefreshToken(uint userId)
+        private async Task<string> GenerateAndSaveRefreshToken(uint userId)
         {
             var randomNumber = new byte[64];
             using var rng = RandomNumberGenerator.Create();
@@ -137,53 +128,47 @@ namespace Scene_WebAPIvegpontok.Services
             {
                 UserId = userId,
                 Token = token,
-                ExpiresAt = DateTime.UtcNow.AddDays(7), // JAVÍTVA
+                ExpiresAt = DateTime.UtcNow.AddDays(7),
                 IsRevoked = false,
                 CreatedAt = DateTime.UtcNow
             };
 
             _context.RefreshTokens.Add(refreshToken);
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
 
             return token;
         }
 
-        // 5. Token frissítése Refresh Token segítségével
-        public TokenResponseDto? RefreshAccessToken(string token, out string errorMessage)
+        public async Task<(TokenResponseDto? Tokens, string ErrorMessage)> RefreshAccessToken(string token)
         {
-            errorMessage = string.Empty;
-
-            var storedToken = _context.RefreshTokens
-                .FirstOrDefault(r => r.Token == token && !r.IsRevoked);
+            var storedToken = await _context.RefreshTokens
+                .FirstOrDefaultAsync(r => r.Token == token && !r.IsRevoked);
 
             if (storedToken == null || storedToken.ExpiresAt <= DateTime.UtcNow)
             {
-                errorMessage = "Érvénytelen vagy lejárt Refresh Token.";
-                return null;
+                return (null, "Érvénytelen vagy lejárt Refresh Token.");
             }
 
-            var user = _context.Users.FirstOrDefault(u => u.UserId == storedToken.UserId);
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == storedToken.UserId);
             if (user == null || !user.IsActive)
             {
-                errorMessage = "A felhasználó nem található vagy inaktív.";
-                return null;
+                return (null, "A felhasználó nem található vagy inaktív.");
             }
 
-            // Régi Refresh Token visszavonása és új token-pár kiadása
             storedToken.IsRevoked = true;
-            _context.SaveChanges();
+            await _context.SaveChangesAsync();
 
-            return GenerateTokensForUser(user);
+            var tokens = await GenerateTokensForUser(user);
+            return (tokens, string.Empty);
         }
 
-        // 6. Refresh Token visszavonása (Kijelentkezés)
-        public bool RevokeRefreshToken(string token)
+        public async Task<bool> RevokeRefreshToken(string token)
         {
-            var storedToken = _context.RefreshTokens.FirstOrDefault(r => r.Token == token);
+            var storedToken = await _context.RefreshTokens.FirstOrDefaultAsync(r => r.Token == token);
             if (storedToken == null) return false;
 
             storedToken.IsRevoked = true;
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }

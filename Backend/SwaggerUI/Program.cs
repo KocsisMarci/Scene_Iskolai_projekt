@@ -163,7 +163,7 @@ using (var scope = app.Services.CreateScope())
                 Role = "Admin"
             };
 
-            bool success = authService.Register(adminDto, out string error);
+            var (success, error) = await authService.Register(adminDto);
             if (!success)
             {
                 Console.WriteLine("Admin létrehozása sikertelen: " + error);
