@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
 using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Models;
 
@@ -15,9 +16,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<AccountResponseDto> GetAllAccounts()
+        public async Task<List<AccountResponseDto>> GetAllAccountsAsync()
         {
-            return _context.Accounts
+            return await _context.Accounts
                 .Select(a => new AccountResponseDto
                 {
                     AccountId = a.AccountId,
@@ -25,12 +26,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Email = a.Email,
                     DisplayName = a.DisplayName
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public AccountResponseDto? GetAccountById(uint id)
+        public async Task<AccountResponseDto?> GetAccountByIdAsync(uint id)
         {
-            return _context.Accounts
+            return await _context.Accounts
                 .Where(a => a.AccountId == id)
                 .Select(a => new AccountResponseDto
                 {
@@ -39,10 +40,10 @@ namespace Scene_WebAPIvegpontok.Services
                     Email = a.Email,
                     DisplayName = a.DisplayName
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateAccount(CreateAccountDto dto)
+        public async Task<bool> CreateAccountAsync(CreateAccountDto dto)
         {
             var account = new Account
             {
@@ -53,28 +54,28 @@ namespace Scene_WebAPIvegpontok.Services
             };
 
             _context.Accounts.Add(account);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool UpdateAccount(uint id, UpdateAccountDto dto)
+        public async Task<bool> UpdateAccountAsync(uint id, UpdateAccountDto dto)
         {
-            var existing = _context.Accounts.FirstOrDefault(a => a.AccountId == id);
+            var existing = await _context.Accounts.FirstOrDefaultAsync(a => a.AccountId == id);
             if (existing == null) return false;
 
             existing.AccountName = dto.AccountName;
             existing.Email = dto.Email;
             existing.DisplayName = dto.DisplayName;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteAccount(uint id)
+        public async Task<bool> DeleteAccountAsync(uint id)
         {
-            var existing = _context.Accounts.FirstOrDefault(a => a.AccountId == id);
+            var existing = await _context.Accounts.FirstOrDefaultAsync(a => a.AccountId == id);
             if (existing == null) return false;
 
             _context.Accounts.Remove(existing);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }

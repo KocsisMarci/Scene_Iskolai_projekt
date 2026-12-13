@@ -5,6 +5,7 @@ using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Scene_WebAPIvegpontok.Controllers
 {
@@ -22,11 +23,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public IActionResult GetAllAccounts()
+        public async Task<IActionResult> GetAllAccounts()
         {
             try
             {
-                List<AccountResponseDto> list = _accountService.GetAllAccounts();
+                List<AccountResponseDto> list = await _accountService.GetAllAccountsAsync();
                 return Ok(list);
             }
             catch (Exception ex)
@@ -37,11 +38,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpGet("GetById/{id}")]
         [Authorize]
-        public IActionResult GetAccountById(uint id)
+        public async Task<IActionResult> GetAccountById(uint id)
         {
             try
             {
-                AccountResponseDto? dto = _accountService.GetAccountById(id);
+                AccountResponseDto? dto = await _accountService.GetAccountByIdAsync(id);
                 if (dto != null) return Ok(dto);
                 return NotFound($"Nincs fiók a megadott azonosítóval: {id}");
             }
@@ -53,11 +54,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpPost]
         [Authorize]
-        public IActionResult PostAccount([FromBody] CreateAccountDto dto)
+        public async Task<IActionResult> PostAccount([FromBody] CreateAccountDto dto)
         {
             try
             {
-                bool siker = _accountService.CreateAccount(dto);
+                bool siker = await _accountService.CreateAccountAsync(dto);
                 if (siker) return Ok("A fiók sikeresen létrejött.");
                 return BadRequest("Nem sikerült elmenteni a fiókot.");
             }
@@ -69,11 +70,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpPut("{id}")]
         [Authorize]
-        public IActionResult PutAccount(uint id, [FromBody] UpdateAccountDto dto)
+        public async Task<IActionResult> PutAccount(uint id, [FromBody] UpdateAccountDto dto)
         {
             try
             {
-                bool siker = _accountService.UpdateAccount(id, dto);
+                bool siker = await _accountService.UpdateAccountAsync(id, dto);
                 if (siker) return Ok("A fiók adatai frissültek.");
                 return NotFound($"Nincs fiók a megadott azonosítóval ({id}), vagy nem sikerült a módosítás.");
             }
@@ -85,11 +86,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         [HttpDelete("{id}")]
         [Authorize]
-        public IActionResult DeleteAccount(uint id)
+        public async Task<IActionResult> DeleteAccount(uint id)
         {
             try
             {
-                bool siker = _accountService.DeleteAccount(id);
+                bool siker = await _accountService.DeleteAccountAsync(id);
                 if (siker) return Ok("A fiók sikeresen törölve lett.");
                 return NotFound($"Nincs fiók a megadott azonosítóval: {id}");
             }

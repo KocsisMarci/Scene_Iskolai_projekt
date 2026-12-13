@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Models;
 
@@ -15,9 +17,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<ArtistResponseDto> GetAllArtists()
+        public async Task<List<ArtistResponseDto>> GetAllArtists()
         {
-            return _context.Artists
+            return await _context.Artists
                 .Select(a => new ArtistResponseDto
                 {
                     ArtistId = a.ArtistId,
@@ -27,12 +29,12 @@ namespace Scene_WebAPIvegpontok.Services
                     SocialLinks = a.SocialLinks,
                     Genre = a.Genre
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public ArtistResponseDto? GetArtistById(uint id)
+        public async Task<ArtistResponseDto?> GetArtistById(uint id)
         {
-            return _context.Artists
+            return await _context.Artists
                 .Where(a => a.ArtistId == id)
                 .Select(a => new ArtistResponseDto
                 {
@@ -43,10 +45,10 @@ namespace Scene_WebAPIvegpontok.Services
                     SocialLinks = a.SocialLinks,
                     Genre = a.Genre
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateArtist(CreateArtistDto dto)
+        public async Task<bool> CreateArtist(CreateArtistDto dto)
         {
             var artist = new Artist
             {
@@ -58,12 +60,12 @@ namespace Scene_WebAPIvegpontok.Services
             };
 
             _context.Artists.Add(artist);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool UpdateArtist(uint id, UpdateArtistDto dto)
+        public async Task<bool> UpdateArtist(uint id, UpdateArtistDto dto)
         {
-            var existing = _context.Artists.FirstOrDefault(a => a.ArtistId == id);
+            var existing = await _context.Artists.FirstOrDefaultAsync(a => a.ArtistId == id);
             if (existing == null) return false;
 
             existing.Name = dto.Name;
@@ -72,16 +74,16 @@ namespace Scene_WebAPIvegpontok.Services
             existing.SocialLinks = dto.SocialLinks;
             existing.Genre = dto.Genre;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteArtist(uint id)
+        public async Task<bool> DeleteArtist(uint id)
         {
-            var existing = _context.Artists.FirstOrDefault(a => a.ArtistId == id);
+            var existing = await _context.Artists.FirstOrDefaultAsync(a => a.ArtistId == id);
             if (existing == null) return false;
 
             _context.Artists.Remove(existing);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }
