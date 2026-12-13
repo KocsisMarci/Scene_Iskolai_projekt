@@ -1,0 +1,4 @@
+Mivel sok fájl jelen van így nem kell bun create vite . a terminálba.
+Hanem csak
+bun install
+bun run dev vagy bun dev
