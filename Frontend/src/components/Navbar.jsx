@@ -1,10 +1,73 @@
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+
+
+
+function getCookieLang() {
+  const match = document.cookie.match(/(?:^|;\s*)googtrans=([^;]*)/);
+  if (!match) return 'HU';
+  return decodeURIComponent(match[1]).endsWith('/en') ? 'EN' : 'HU';
+}
+
+function clearGoogTransCookie() {
+  const host = window.location.hostname;
+  document.cookie = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+  if (host) {
+    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=${host};`;
+    document.cookie = `googtrans=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/; domain=.${host};`;
+  }
+}
+
+function setGoogTransCookie(lang) {
+  clearGoogTransCookie();
+  if (lang === 'HU') return;
+
+  const val = '/hu/en';
+  const host = window.location.hostname;
+  document.cookie = `googtrans=${val}; path=/;`;
+  if (host && host !== 'localhost') {
+    document.cookie = `googtrans=${val}; path=/; domain=${host};`;
+    document.cookie = `googtrans=${val}; path=/; domain=.${host};`;
+  }
+}
+
 
 export default function Navbar() {
   const { user, logout } = useAuth();
-  const [language, setLanguage] = useState('HU');
+  const [language, setLanguage] = useState(() => getCookieLang());
+
+ useEffect(() => {
+    document.documentElement.lang = language === 'EN' ? 'en' : 'hu';
+  }, [language]);
+
+  const handleLanguageSwitch = () => {
+    const currentLang = getCookieLang();
+    const nextLang = currentLang === 'HU' ? 'EN' : 'HU';
+
+    setGoogTransCookie(nextLang);
+    setLanguage(nextLang);
+
+    // Visszaváltásnál (EN -> HU) a Google widget gyakran beragad a select-tel,
+    // ezért a süti törlése után az újratöltés állítja vissza tisztán a magyar DOM-ot.
+    if (nextLang === 'HU') {
+      const restoreBtn = document.querySelector('.goog-te-banner-frame')?.contentDocument?.querySelector('button');
+      if (restoreBtn) {
+        restoreBtn.click();
+        return;
+      }
+      window.location.reload();
+      return;
+    }
+
+    const selectEl = document.querySelector('.goog-te-combo');
+    if (selectEl) {
+      selectEl.value = 'en';
+      selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      window.location.reload();
+    }
+  };
 
   return (
     <nav style={{
@@ -26,7 +89,7 @@ export default function Navbar() {
       alignItems: 'center'
     }}>
       {/* Márkajelzés neon színátmenettel - Visszavisz a Kezdőlapra */}
-      <Link to="/" style={{
+      <Link to="/" className="notranslate" style={{
         fontSize: '24px',
         fontWeight: 900,
         letterSpacing: '1px',
@@ -50,7 +113,7 @@ export default function Navbar() {
 
         {/* Nyelvválasztó kapcsoló (HU / EN) */}
         <button
-          onClick={() => setLanguage(language === 'HU' ? 'EN' : 'HU')}
+          onClick={handleLanguageSwitch} className="notranslate"
           style={{
             background: 'transparent',
             color: '#b3acc7',
