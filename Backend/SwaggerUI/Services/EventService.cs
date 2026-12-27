@@ -4,6 +4,7 @@ using Scene_WebAPIvegpontok.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Scene_WebAPIvegpontok.Services
 {
@@ -16,9 +17,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<EventResponseDto> GetAllEvents()
+        public async Task<List<EventResponseDto>> GetAllEventsAsync()
         {
-            return _context.Events
+            return await _context.Events
                 .Select(e => new EventResponseDto
                 {
                     EventId = e.EventId,
@@ -32,12 +33,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = e.Status,
                     CoverImageUrl = e.CoverImageUrl
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public EventResponseDto? GetEventById(uint id)
+        public async Task<EventResponseDto?> GetEventByIdAsync(uint id)
         {
-            return _context.Events
+            return await _context.Events
                 .Where(e => e.EventId == id)
                 .Select(e => new EventResponseDto
                 {
@@ -52,10 +53,10 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = e.Status,
                     CoverImageUrl = e.CoverImageUrl
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateEvent(CreateEventDto dto)
+        public async Task<bool> CreateEventAsync(CreateEventDto dto)
         {
             var newEvent = new Event
             {
@@ -68,17 +69,17 @@ namespace Scene_WebAPIvegpontok.Services
                 Category = dto.Category,
                 MaxCapacity = dto.MaxCapacity,
                 Status = "Published",
-                CreatedAt = DateTime.Now,
-                UpdatedAt = DateTime.Now
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
             };
 
             _context.Events.Add(newEvent);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool UpdateEvent(uint id, UpdateEventDto dto)
+        public async Task<bool> UpdateEventAsync(uint id, UpdateEventDto dto)
         {
-            var existingEvent = _context.Events.FirstOrDefault(e => e.EventId == id);
+            var existingEvent = await _context.Events.FirstOrDefaultAsync(e => e.EventId == id);
             if (existingEvent == null) return false;
 
             existingEvent.Name = dto.Name;
@@ -88,18 +89,18 @@ namespace Scene_WebAPIvegpontok.Services
             existingEvent.EndDate = dto.EndDate;
             existingEvent.Category = dto.Category;
             existingEvent.MaxCapacity = dto.MaxCapacity;
-            existingEvent.UpdatedAt = DateTime.Now;
+            existingEvent.UpdatedAt = DateTime.UtcNow;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteEvent(uint id)
+        public async Task<bool> DeleteEventAsync(uint id)
         {
-            var existingEvent = _context.Events.FirstOrDefault(e => e.EventId == id);
+            var existingEvent = await _context.Events.FirstOrDefaultAsync(e => e.EventId == id);
             if (existingEvent == null) return false;
 
             _context.Events.Remove(existingEvent);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }

@@ -23,11 +23,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/Event (Nyilvános - látogatók és böngészők számára)
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult GetAllEvents()
+        public async Task<IActionResult> GetAllEvents()
         {
             try
             {
-                List<EventResponseDto> events = _eventService.GetAllEvents();
+                List<EventResponseDto> events = await _eventService.GetAllEventsAsync();
                 return Ok(events);
             }
             catch (Exception ex)
@@ -39,11 +39,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/Event/GetById/1 (Nyilvános)
         [HttpGet("GetById/{id}")]
         [AllowAnonymous]
-        public IActionResult GetEventById(uint id)
+        public async Task<IActionResult> GetEventById(uint id)
         {
             try
             {
-                EventResponseDto? eventDto = _eventService.GetEventById(id);
+                EventResponseDto? eventDto = await _eventService.GetEventByIdAsync(id);
                 if (eventDto != null)
                 {
                     return Ok(eventDto);
@@ -59,7 +59,7 @@ namespace Scene_WebAPIvegpontok.Controllers
         // POST: api/Event (Szervező és Admin hozhat létre eseményt)
         [HttpPost]
         [Authorize(Roles = "Organizer,Admin")]
-        public IActionResult PostEvent([FromBody] CreateEventDto dto)
+        public async Task<IActionResult> PostEvent([FromBody] CreateEventDto dto)
         {
             try
             {
@@ -67,7 +67,7 @@ namespace Scene_WebAPIvegpontok.Controllers
                 uint currentUserId = this.GetCurrentUserId();
                 dto.OrganizerId = currentUserId;
 
-                bool siker = _eventService.CreateEvent(dto);
+                bool siker = await _eventService.CreateEventAsync(dto);
                 if (siker)
                 {
                     return Ok("A rendezvény sikeresen létrejött.");
@@ -83,11 +83,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // PUT: api/Event/1 (Szervező csak a SAJÁT eseményét, Admin BÁRMELYIKET módosíthatja)
         [HttpPut("{id}")]
         [Authorize(Roles = "Organizer,Admin")]
-        public IActionResult PutEvent(uint id, [FromBody] UpdateEventDto dto)
+        public async Task<IActionResult> PutEvent(uint id, [FromBody] UpdateEventDto dto)
         {
             try
             {
-                var existingEvent = _eventService.GetEventById(id);
+                EventResponseDto? existingEvent = await _eventService.GetEventByIdAsync(id);
                 if (existingEvent == null)
                 {
                     return NotFound($"Nincs esemény a megadott azonosítóval: {id}");
@@ -102,7 +102,7 @@ namespace Scene_WebAPIvegpontok.Controllers
                     return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más szervező eseményének módosítására.");
                 }
 
-                bool siker = _eventService.UpdateEvent(id, dto);
+                bool siker = await _eventService.UpdateEventAsync(id, dto);
                 if (siker)
                 {
                     return Ok("Az esemény adatai sikeresen frissültek.");
@@ -118,11 +118,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // DELETE: api/Event/1 (Szervező csak a SAJÁT eseményét, Admin BÁRMELYIKET törölheti)
         [HttpDelete("{id}")]
         [Authorize(Roles = "Organizer,Admin")]
-        public IActionResult DeleteEvent(uint id)
+        public async Task<IActionResult> DeleteEvent(uint id)
         {
             try
             {
-                var existingEvent = _eventService.GetEventById(id);
+                EventResponseDto? existingEvent = await _eventService.GetEventByIdAsync(id);
                 if (existingEvent == null)
                 {
                     return NotFound($"Nincs esemény a megadott azonosítóval: {id}");
@@ -137,7 +137,7 @@ namespace Scene_WebAPIvegpontok.Controllers
                     return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más szervező eseményének törlésére.");
                 }
 
-                bool siker = _eventService.DeleteEvent(id);
+                bool siker = await _eventService.DeleteEventAsync(id);
                 if (siker)
                 {
                     return Ok("Az esemény sikeresen törölve lett.");
