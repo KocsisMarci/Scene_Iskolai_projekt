@@ -5,6 +5,7 @@ using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Scene_WebAPIvegpontok.Controllers
 {
@@ -22,11 +23,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/EventReview
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult GetAllEventReviews()
+        public async Task<IActionResult> GetAllEventReviews()
         {
             try
             {
-                List<EventReviewResponseDto> reviews = _eventReviewService.GetAllEventReviews();
+                List<EventReviewResponseDto> reviews = await _eventReviewService.GetAllEventReviewsAsync();
                 return Ok(reviews);
             }
             catch (Exception ex)
@@ -38,11 +39,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/EventReview/GetById/1
         [HttpGet("GetById/{id}")]
         [AllowAnonymous]
-        public IActionResult GetEventReviewById(uint id)
+        public async Task<IActionResult> GetEventReviewById(uint id)
         {
             try
             {
-                EventReviewResponseDto? review = _eventReviewService.GetEventReviewById(id);
+                EventReviewResponseDto? review = await _eventReviewService.GetEventReviewByIdAsync(id);
                 if (review != null)
                 {
                     return Ok(review);
@@ -58,11 +59,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // POST: api/EventReview
         [HttpPost]
         [Authorize]
-        public IActionResult PostEventReview([FromBody] CreateEventReviewDto dto)
+        public async Task<IActionResult> PostEventReview([FromBody] CreateEventReviewDto dto)
         {
             try
             {
-                bool siker = _eventReviewService.CreateEventReview(dto);
+                bool siker = await _eventReviewService.CreateEventReviewAsync(dto);
                 if (siker)
                 {
                     return Ok("Az értékelés sikeresen létrejött.");
@@ -77,11 +78,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // PUT: api/EventReview/1
         [HttpPut("{id}")]
-        public IActionResult PutEventReview(uint id, [FromBody] UpdateEventReviewDto dto)
+        public async Task<IActionResult> PutEventReview(uint id, [FromBody] UpdateEventReviewDto dto)
         {
             try
             {
-                bool siker = _eventReviewService.UpdateEventReview(id, dto);
+                bool siker = await _eventReviewService.UpdateEventReviewAsync(id, dto);
                 if (siker)
                 {
                     return Ok("Az értékelés sikeresen frissült.");
@@ -97,11 +98,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // DELETE: api/EventReview/1
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
-        public IActionResult DeleteEventReview(uint id)
+        public async Task<IActionResult> DeleteEventReview(uint id)
         {
             try
             {
-                bool siker = _eventReviewService.DeleteEventReview(id);
+                bool siker = await _eventReviewService.DeleteEventReviewAsync(id);
                 if (siker)
                 {
                     return Ok("Az értékelés sikeresen törölve lett.");

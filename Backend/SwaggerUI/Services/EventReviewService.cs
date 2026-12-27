@@ -16,9 +16,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<EventReviewResponseDto> GetAllEventReviews()
+        public async Task<List<EventReviewResponseDto>> GetAllEventReviewsAsync()
         {
-            return _context.EventReviews
+            return await _context.EventReviews
                 .Include(r => r.User)
                 .Include(r => r.Event)
                 .Select(r => new EventReviewResponseDto
@@ -32,12 +32,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Comment = r.Comment,
                     CreatedAt = r.CreatedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public EventReviewResponseDto? GetEventReviewById(uint id)
+        public async Task<EventReviewResponseDto?> GetEventReviewByIdAsync(uint id)
         {
-            return _context.EventReviews
+            return await _context.EventReviews
                 .Include(r => r.User)
                 .Include(r => r.Event)
                 .Where(r => r.ReviewId == id)
@@ -52,10 +52,10 @@ namespace Scene_WebAPIvegpontok.Services
                     Comment = r.Comment,
                     CreatedAt = r.CreatedAt
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateEventReview(CreateEventReviewDto dto)
+        public async Task<bool> CreateEventReviewAsync(CreateEventReviewDto dto)
         {
             var review = new EventReview
             {
@@ -63,16 +63,16 @@ namespace Scene_WebAPIvegpontok.Services
                 UserId = dto.UserId,
                 Rating = dto.Rating,
                 Comment = dto.Comment,
-                CreatedAt = DateTime.Now
+                CreatedAt = DateTime.UtcNow
             };
 
             _context.EventReviews.Add(review);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool UpdateEventReview(uint id, UpdateEventReviewDto dto)
+        public async Task<bool> UpdateEventReviewAsync(uint id, UpdateEventReviewDto dto)
         {
-            var existingReview = _context.EventReviews.FirstOrDefault(r => r.ReviewId == id);
+            var existingReview = await _context.EventReviews.FirstOrDefaultAsync(r => r.ReviewId == id);
             if (existingReview == null)
             {
                 return false;
@@ -81,19 +81,19 @@ namespace Scene_WebAPIvegpontok.Services
             existingReview.Rating = dto.Rating;
             existingReview.Comment = dto.Comment;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteEventReview(uint id)
+        public async Task<bool> DeleteEventReviewAsync(uint id)
         {
-            var review = _context.EventReviews.FirstOrDefault(r => r.ReviewId == id);
+            var review = await _context.EventReviews.FirstOrDefaultAsync(r => r.ReviewId == id);
             if (review == null)
             {
                 return false;
             }
 
             _context.EventReviews.Remove(review);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }
