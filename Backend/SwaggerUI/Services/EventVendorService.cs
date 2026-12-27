@@ -16,9 +16,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<EventVendorResponseDto> GetAllEventVendors()
+        public async Task<List<EventVendorResponseDto>> GetAllEventVendorsAsync()
         {
-            return _context.EventVendors
+            return await _context.EventVendors
                 .Include(ev => ev.Event)
                 .Include(ev => ev.Vendor)
                 .Select(ev => new EventVendorResponseDto
@@ -29,12 +29,30 @@ namespace Scene_WebAPIvegpontok.Services
                     VendorName = ev.Vendor != null ? ev.Vendor.Name : null,
                     SpotLabel = ev.SpotLabel
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public EventVendorResponseDto? GetEventVendorByIds(uint eventId, uint vendorId)
+        public async Task<List<EventVendorResponseDto>> GetVendorsByEventIdAsync(uint eventId)
         {
-            return _context.EventVendors
+            return await _context.EventVendors
+                .Include(ev => ev.Event)
+                .Include(ev => ev.Vendor)
+                .Where(ev => ev.EventId == eventId)
+                .OrderBy(ev => ev.SpotLabel)
+                .Select(ev => new EventVendorResponseDto
+                {
+                    EventId = ev.EventId,
+                    EventName = ev.Event != null ? ev.Event.Name : null,
+                    VendorId = ev.VendorId,
+                    VendorName = ev.Vendor != null ? ev.Vendor.Name : null,
+                    SpotLabel = ev.SpotLabel
+                })
+                .ToListAsync();
+        }
+
+        public async Task<EventVendorResponseDto?> GetEventVendorByIdsAsync(uint eventId, uint vendorId)
+        {
+            return await _context.EventVendors
                 .Include(ev => ev.Event)
                 .Include(ev => ev.Vendor)
                 .Where(ev => ev.EventId == eventId && ev.VendorId == vendorId)
@@ -46,41 +64,116 @@ namespace Scene_WebAPIvegpontok.Services
                     VendorName = ev.Vendor != null ? ev.Vendor.Name : null,
                     SpotLabel = ev.SpotLabel
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateEventVendor(CreateEventVendorDto dto)
+        public async Task<List<EventVendorResponseDto>> GetEventsByVendorIdAsync(uint vendorId)
         {
+            return await _context.EventVendors
+                .Include(ev => ev.Event)
+                .Include(ev => ev.Vendor)
+                .Where(ev => ev.VendorId == vendorId)
+                .Select(ev => new EventVendorResponseDto
+                {
+                    EventId = ev.EventId,
+                    EventName = ev.Event != null ? ev.Event.Name : null,
+                    VendorId = ev.VendorId,
+                    VendorName = ev.Vendor != null ? ev.Vendor.Name : null,
+                    SpotLabel = ev.SpotLabel
+                })
+                .ToListAsync();
+        }
+
+        public async Task<uint?> GetEventOrganizerIdAsync(uint eventId)
+        {
+            return await _context.Events
+                .Where(e => e.EventId == eventId)
+                .Select(e => (uint?)e.OrganizerId)
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<(bool Success, string ErrorMessage, bool IsConflict)> CreateEventVendorAsync(CreateEventVendorDto dto)
+        {
+            // 1. Esemény és árus létezésének ellenőrzése
+            bool eventExists = await _context.Events.AnyAsync(e => e.EventId == dto.EventId);
+            if (!eventExists)
+            {
+                return (false, "A megadott esemény nem található.", false);
+            }
+
+            bool vendorExists = await _context.Vendors.AnyAsync(v => v.VendorId == dto.VendorId);
+            if (!vendorExists)
+            {
+                return (false, "A megadott árus nem található.", false);
+            }
+
+            // 2. Duplikált hozzárendelés megelőzése
+            bool alreadyAssigned = await _context.EventVendors
+                .AnyAsync(ev => ev.EventId == dto.EventId && ev.VendorId == dto.VendorId);
+            if (alreadyAssigned)
+            {
+                return (false, "Ez az árus már hozzá van rendelve ehhez az eseményhez.", true);
+            }
+
+            // 3. Standhely (SpotLabel) ütközésvizsgálat
+            if (!string.IsNullOrWhiteSpace(dto.SpotLabel))
+            {
+                string spot = dto.SpotLabel.Trim().ToLower();
+                bool spotTaken = await _context.EventVendors
+                    .AnyAsync(ev => ev.EventId == dto.EventId && ev.SpotLabel != null && ev.SpotLabel.ToLower() == spot);
+                if (spotTaken)
+                {
+                    return (false, $"A(z) '{dto.SpotLabel}' standhely már foglalt ezen az eseményen.", true);
+                }
+            }
+
             var eventVendor = new EventVendor
             {
                 EventId = dto.EventId,
                 VendorId = dto.VendorId,
-                SpotLabel = dto.SpotLabel
+                SpotLabel = dto.SpotLabel?.Trim()
             };
 
             _context.EventVendors.Add(eventVendor);
-            return _context.SaveChanges() > 0;
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, saved ? string.Empty : "Nem sikerült elmenteni a hozzárendelést.", false);
         }
 
-        public bool UpdateEventVendor(uint eventId, uint vendorId, UpdateEventVendorDto dto)
+        public async Task<(bool Success, string ErrorMessage, bool IsConflict)> UpdateEventVendorAsync(uint eventId, uint vendorId, UpdateEventVendorDto dto)
         {
-            var existing = _context.EventVendors
-                .FirstOrDefault(ev => ev.EventId == eventId && ev.VendorId == vendorId);
+            var existing = await _context.EventVendors
+                .FirstOrDefaultAsync(ev => ev.EventId == eventId && ev.VendorId == vendorId);
 
             if (existing == null)
             {
-                return false;
+                return (false, $"Nincs hozzárendelés a megadott azonosítókkal ({eventId}, {vendorId}).", false);
             }
 
-            existing.SpotLabel = dto.SpotLabel;
+            // Standhely (SpotLabel) ütközésvizsgálat más árusokkal az adott eseményen
+            if (!string.IsNullOrWhiteSpace(dto.SpotLabel))
+            {
+                string spot = dto.SpotLabel.Trim().ToLower();
+                bool spotTaken = await _context.EventVendors
+                    .AnyAsync(ev => ev.EventId == eventId &&
+                                    ev.VendorId != vendorId &&
+                                    ev.SpotLabel != null &&
+                                    ev.SpotLabel.ToLower() == spot);
+                if (spotTaken)
+                {
+                    return (false, $"A(z) '{dto.SpotLabel}' standhely már foglalt egy másik árusnál ezen az eseményen.", true);
+                }
+            }
 
-            return _context.SaveChanges() > 0;
+            existing.SpotLabel = dto.SpotLabel?.Trim();
+
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, saved ? string.Empty : "Nem sikerült a módosítás.", false);
         }
 
-        public bool DeleteEventVendor(uint eventId, uint vendorId)
+        public async Task<bool> DeleteEventVendorAsync(uint eventId, uint vendorId)
         {
-            var existing = _context.EventVendors
-                .FirstOrDefault(ev => ev.EventId == eventId && ev.VendorId == vendorId);
+            var existing = await _context.EventVendors
+                .FirstOrDefaultAsync(ev => ev.EventId == eventId && ev.VendorId == vendorId);
 
             if (existing == null)
             {
@@ -88,7 +181,7 @@ namespace Scene_WebAPIvegpontok.Services
             }
 
             _context.EventVendors.Remove(existing);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }
