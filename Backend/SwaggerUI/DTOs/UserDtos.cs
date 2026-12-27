@@ -43,4 +43,15 @@ namespace Scene_WebAPIvegpontok.DTOs
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
     }
+
+    // Publikus XP ranglista DTO (érzékeny adatok, pl. e-mail nélkül)
+    public class UserLeaderboardDto
+    {
+        public uint UserId { get; set; }
+        public string Username { get; set; } = string.Empty;
+        public string? DisplayName { get; set; }
+        public int AvatarLevel { get; set; }
+        public uint CurrentXP { get; set; }
+        public string? AvatarImageUrl { get; set; }
+    }
 }

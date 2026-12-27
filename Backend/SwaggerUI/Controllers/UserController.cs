@@ -5,6 +5,7 @@ using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Scene_WebAPIvegpontok.Controllers
 {
@@ -20,14 +21,14 @@ namespace Scene_WebAPIvegpontok.Controllers
             _userService = userService;
         }
 
-        // Csak Admin kérheti le az összes felhasználót
+        // GET: api/User (Csak Admin kérheti le az összes felhasználót)
         [HttpGet]
         [Authorize(Roles = "Admin")]
-        public IActionResult GetAllUsers()
+        public async Task<IActionResult> GetAllUsers()
         {
             try
             {
-                List<UserResponseDto> list = _userService.GetAllUsers();
+                List<UserResponseDto> list = await _userService.GetAllUsersAsync();
                 return Ok(list);
             }
             catch (Exception ex)
@@ -36,10 +37,44 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // Admin bárkit lekérhet, bejelentkezett User pedig a saját adatait lekérheti
+        // GET: api/User/me (Bejelentkezett felhasználó saját profilja ID megadása nélkül)
+        [HttpGet("me")]
+        [Authorize]
+        public async Task<IActionResult> GetMyProfile()
+        {
+            try
+            {
+                uint currentUserId = this.GetCurrentUserId();
+                UserResponseDto? dto = await _userService.GetUserByIdAsync(currentUserId);
+                if (dto != null) return Ok(dto);
+                return NotFound("A felhasználói profil nem található.");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba a profil lekérése során: {ex.Message}");
+            }
+        }
+
+        // GET: api/User/leaderboard?top=10 (Nyilvános XP ranglista érzékeny adatok nélkül)
+        [HttpGet("leaderboard")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetLeaderboard([FromQuery] int top = 10)
+        {
+            try
+            {
+                List<UserLeaderboardDto> leaderboard = await _userService.GetLeaderboardAsync(top);
+                return Ok(leaderboard);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba a ranglista lekérése során: {ex.Message}");
+            }
+        }
+
+        // GET: api/User/GetById/1 (Admin bárkit lekérhet, sima User csak magát)
         [HttpGet("GetById/{id}")]
         [Authorize]
-        public IActionResult GetUserById(uint id)
+        public async Task<IActionResult> GetUserById(uint id)
         {
             try
             {
@@ -51,7 +86,7 @@ namespace Scene_WebAPIvegpontok.Controllers
                     return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más felhasználó adatainak megtekintésére.");
                 }
 
-                UserResponseDto? dto = _userService.GetUserById(id);
+                UserResponseDto? dto = await _userService.GetUserByIdAsync(id);
                 if (dto != null) return Ok(dto);
                 return NotFound($"Nincs felhasználó a megadott azonosítóval: {id}");
             }
@@ -61,17 +96,17 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // Csak az Admin hozhat létre közvetlenül felhasználót a UserControlleren keresztül
-        // (A sima userek az /api/auth/register végponton regisztrálnak)
+        // POST: api/User (Csak Admin hozhat létre közvetlenül felhasználót)
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult PostUser([FromBody] CreateUserDto dto)
+        public async Task<IActionResult> PostUser([FromBody] CreateUserDto dto)
         {
             try
             {
-                bool siker = _userService.CreateUser(dto);
+                var (siker, errorMessage, isConflict) = await _userService.CreateUserAsync(dto);
                 if (siker) return Ok("A felhasználó sikeresen létrejött.");
-                return BadRequest("Nem sikerült elmenteni a felhasználót.");
+                if (isConflict) return Conflict(errorMessage);
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -79,10 +114,10 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // Sima User csak a SAJÁT profilját módosíthatja, az Admin BÁRKIÉT
+        // PUT: api/User/1 (Sima User csak a saját alap adatait módosíthatja, Admin mindent)
         [HttpPut("{id}")]
         [Authorize]
-        public IActionResult PutUser(uint id, [FromBody] UpdateUserDto dto)
+        public async Task<IActionResult> PutUser(uint id, [FromBody] UpdateUserDto dto)
         {
             try
             {
@@ -94,9 +129,11 @@ namespace Scene_WebAPIvegpontok.Controllers
                     return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más felhasználó adatainak módosítására.");
                 }
 
-                bool siker = _userService.UpdateUser(id, dto);
+                var (siker, errorMessage, isNotFound, isConflict) = await _userService.UpdateUserAsync(id, dto, isAdmin);
                 if (siker) return Ok("A felhasználó adatai frissültek.");
-                return NotFound($"Nincs felhasználó a megadott azonosítóval ({id}), vagy nem sikerült a módosítás.");
+                if (isNotFound) return NotFound(errorMessage);
+                if (isConflict) return Conflict(errorMessage);
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -104,14 +141,14 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // Csak Admin törölhet felhasználót
+        // DELETE: api/User/1 (Csak Admin törölhet felhasználót)
         [HttpDelete("{id}")]
         [Authorize(Roles = "Admin")]
-        public IActionResult DeleteUser(uint id)
+        public async Task<IActionResult> DeleteUser(uint id)
         {
             try
             {
-                bool siker = _userService.DeleteUser(id);
+                bool siker = await _userService.DeleteUserAsync(id);
                 if (siker) return Ok("A felhasználó sikeresen törölve lett.");
                 return NotFound($"Nincs felhasználó a megadott azonosítóval: {id}");
             }

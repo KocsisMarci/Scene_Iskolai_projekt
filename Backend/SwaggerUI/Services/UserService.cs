@@ -1,9 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
 using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Models;
-
 namespace Scene_WebAPIvegpontok.Services
 {
     public class UserService
@@ -15,9 +16,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<UserResponseDto> GetAllUsers()
+        public async Task<List<UserResponseDto>> GetAllUsersAsync()
         {
-            return _context.Users
+            return await _context.Users
                 .Select(u => new UserResponseDto
                 {
                     UserId = u.UserId,
@@ -33,12 +34,12 @@ namespace Scene_WebAPIvegpontok.Services
                     CreatedAt = u.CreatedAt,
                     UpdatedAt = u.UpdatedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public UserResponseDto? GetUserById(uint id)
+        public async Task<UserResponseDto?> GetUserByIdAsync(uint id)
         {
-            return _context.Users
+            return await _context.Users
                 .Where(u => u.UserId == id)
                 .Select(u => new UserResponseDto
                 {
@@ -55,18 +56,61 @@ namespace Scene_WebAPIvegpontok.Services
                     CreatedAt = u.CreatedAt,
                     UpdatedAt = u.UpdatedAt
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateUser(CreateUserDto dto)
+        public async Task<List<UserLeaderboardDto>> GetLeaderboardAsync(int top = 10)
         {
-            var now = DateTime.Now;
+            if (top < 1) top = 10;
+            if (top > 100) top = 100;
+
+            return await _context.Users
+                .Where(u => u.IsActive)
+                .OrderByDescending(u => u.CurrentXP)
+                .ThenByDescending(u => u.AvatarLevel)
+                .Take(top)
+                .Select(u => new UserLeaderboardDto
+                {
+                    UserId = u.UserId,
+                    Username = u.Username,
+                    DisplayName = u.DisplayName,
+                    AvatarLevel = u.AvatarLevel,
+                    CurrentXP = u.CurrentXP,
+                    AvatarImageUrl = u.AvatarImageUrl
+                })
+                .ToListAsync();
+        }
+
+        public async Task<(bool Success, string ErrorMessage, bool IsConflict)> CreateUserAsync(CreateUserDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.Username) || string.IsNullOrWhiteSpace(dto.Email) || string.IsNullOrWhiteSpace(dto.Password))
+            {
+                return (false, "A felhasználónév, e-mail és jelszó megadása kötelező.", false);
+            }
+
+            string normalizedUsername = dto.Username.Trim().ToLower();
+            string normalizedEmail = dto.Email.Trim().ToLower();
+
+            bool usernameExists = await _context.Users.AnyAsync(u => u.Username.ToLower() == normalizedUsername);
+            if (usernameExists)
+            {
+                return (false, "Ez a felhasználónév már foglalt.", true);
+            }
+
+            bool emailExists = await _context.Users.AnyAsync(u => u.Email.ToLower() == normalizedEmail);
+            if (emailExists)
+            {
+                return (false, "Ez az e-mail cím már regisztrálva van.", true);
+            }
+
+            var now = DateTime.UtcNow;
             var user = new User
             {
-                Username = dto.Username,
-                Email = dto.Email,
-                PasswordHash = dto.Password, // Éles környezetben hash-elendő!
-                DisplayName = dto.DisplayName,
+                Username = dto.Username.Trim(),
+                Email = dto.Email.Trim(),
+                // Ha más hash-előt használtok az AuthService-ben, cseréld le arra!
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+                DisplayName = dto.DisplayName?.Trim(),
                 AvatarImageUrl = dto.AvatarImageUrl,
                 Bio = dto.Bio,
                 Role = dto.Role,
@@ -78,34 +122,58 @@ namespace Scene_WebAPIvegpontok.Services
             };
 
             _context.Users.Add(user);
-            return _context.SaveChanges() > 0;
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, saved ? string.Empty : "Nem sikerült elmenteni a felhasználót.", false);
         }
 
-        public bool UpdateUser(uint id, UpdateUserDto dto)
+        public async Task<(bool Success, string ErrorMessage, bool IsNotFound, bool IsConflict)> UpdateUserAsync(uint id, UpdateUserDto dto, bool isAdmin)
         {
-            var existing = _context.Users.FirstOrDefault(u => u.UserId == id);
-            if (existing == null) return false;
+            var existing = await _context.Users.FirstOrDefaultAsync(u => u.UserId == id);
+            if (existing == null)
+            {
+                return (false, $"Nincs felhasználó a megadott azonosítóval: {id}", true, false);
+            }
 
-            existing.Email = dto.Email;
-            existing.DisplayName = dto.DisplayName;
+            // E-mail ütközés ellenőrzése (saját magát kizárva)
+            if (!string.IsNullOrWhiteSpace(dto.Email))
+            {
+                string normalizedEmail = dto.Email.Trim().ToLower();
+                bool emailTaken = await _context.Users
+                    .AnyAsync(u => u.UserId != id && u.Email.ToLower() == normalizedEmail);
+                if (emailTaken)
+                {
+                    return (false, "Ez az e-mail cím már használatban van egy másik felhasználónál.", false, true);
+                }
+                existing.Email = dto.Email.Trim();
+            }
+
+            // Alap profiladatok (User és Admin is módosíthatja)
+            existing.DisplayName = dto.DisplayName?.Trim();
             existing.AvatarImageUrl = dto.AvatarImageUrl;
             existing.Bio = dto.Bio;
-            existing.AvatarLevel = dto.AvatarLevel;
-            existing.CurrentXP = dto.CurrentXP;
-            existing.Role = dto.Role;
-            existing.IsActive = dto.IsActive;
-            existing.UpdatedAt = DateTime.Now;
 
-            return _context.SaveChanges() > 0;
+            // Érzékeny / jogosultsági mezők (CSAK Admin módosíthatja - Privilege Escalation védelem)
+            if (isAdmin)
+            {
+                existing.AvatarLevel = dto.AvatarLevel;
+                existing.CurrentXP = dto.CurrentXP;
+                existing.Role = dto.Role;
+                existing.IsActive = dto.IsActive;
+            }
+
+            existing.UpdatedAt = DateTime.UtcNow;
+
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, saved ? string.Empty : "Nem sikerült a módosítás.", false, false);
         }
 
-        public bool DeleteUser(uint id)
+        public async Task<bool> DeleteUserAsync(uint id)
         {
-            var existing = _context.Users.FirstOrDefault(u => u.UserId == id);
+            var existing = await _context.Users.FirstOrDefaultAsync(u => u.UserId == id);
             if (existing == null) return false;
 
             _context.Users.Remove(existing);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }
