@@ -30,4 +30,11 @@ namespace Scene_WebAPIvegpontok.DTOs
         public DateTime CreatedAt { get; set; }
     }
 
+    // Publikus összegző objektum egy esemény értékeléseiről (pl. csillagozáshoz)
+    public class EventReviewSummaryDto
+    {
+        public uint EventId { get; set; }
+        public double AverageRating { get; set; }
+        public int ReviewCount { get; set; }
+    }
 }
