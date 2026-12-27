@@ -4,6 +4,7 @@ using Scene_WebAPIvegpontok.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using static Scene_WebAPIvegpontok.DTOs.XpTransactionDtos;
 
 namespace Scene_WebAPIvegpontok.Services
@@ -17,9 +18,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<XpTransactionResponseDto> GetAllXpTransactions()
+        public async Task<List<XpTransactionResponseDto>> GetAllXpTransactionsAsync()
         {
-            return _context.XpTransactions
+            return await _context.XpTransactions
                 .Include(x => x.User)
                 .Select(x => new XpTransactionResponseDto
                 {
@@ -31,12 +32,12 @@ namespace Scene_WebAPIvegpontok.Services
                     ReferenceId = x.ReferenceId,
                     CreatedAt = x.CreatedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public XpTransactionResponseDto? GetXpTransactionById(uint id)
+        public async Task<XpTransactionResponseDto?> GetXpTransactionByIdAsync(uint id)
         {
-            return _context.XpTransactions
+            return await _context.XpTransactions
                 .Include(x => x.User)
                 .Where(x => x.TransactionId == id)
                 .Select(x => new XpTransactionResponseDto
@@ -49,10 +50,10 @@ namespace Scene_WebAPIvegpontok.Services
                     ReferenceId = x.ReferenceId,
                     CreatedAt = x.CreatedAt
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateXpTransaction(CreateXpTransactionDto dto)
+        public async Task<bool> CreateXpTransactionAsync(CreateXpTransactionDto dto)
         {
             var transaction = new XpTransaction
             {
@@ -60,16 +61,16 @@ namespace Scene_WebAPIvegpontok.Services
                 Amount = dto.Amount,
                 Reason = dto.Reason,
                 ReferenceId = dto.ReferenceId,
-                CreatedAt = DateTime.Now
+                CreatedAt = DateTime.UtcNow
             };
 
             _context.XpTransactions.Add(transaction);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool UpdateXpTransaction(uint id, UpdateXpTransactionDto dto)
+        public async Task<bool> UpdateXpTransactionAsync(uint id, UpdateXpTransactionDto dto)
         {
-            var existing = _context.XpTransactions.FirstOrDefault(x => x.TransactionId == id);
+            var existing = await _context.XpTransactions.FirstOrDefaultAsync(x => x.TransactionId == id);
             if (existing == null)
             {
                 return false;
@@ -79,19 +80,19 @@ namespace Scene_WebAPIvegpontok.Services
             existing.Reason = dto.Reason;
             existing.ReferenceId = dto.ReferenceId;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteXpTransaction(uint id)
+        public async Task<bool> DeleteXpTransactionAsync(uint id)
         {
-            var existing = _context.XpTransactions.FirstOrDefault(x => x.TransactionId == id);
+            var existing = await _context.XpTransactions.FirstOrDefaultAsync(x => x.TransactionId == id);
             if (existing == null)
             {
                 return false;
             }
 
             _context.XpTransactions.Remove(existing);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }

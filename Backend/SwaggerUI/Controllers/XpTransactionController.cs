@@ -5,6 +5,7 @@ using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using static Scene_WebAPIvegpontok.DTOs.XpTransactionDtos;
 
 namespace Scene_WebAPIvegpontok.Controllers
@@ -22,12 +23,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // GET: api/XpTransaction
         [HttpGet]
-        
-        public IActionResult GetAllXpTransactions()
+        public async Task<IActionResult> GetAllXpTransactions()
         {
             try
             {
-                List<XpTransactionResponseDto> list = _xpTransactionService.GetAllXpTransactions();
+                List<XpTransactionResponseDto> list = await _xpTransactionService.GetAllXpTransactionsAsync();
                 return Ok(list);
             }
             catch (Exception ex)
@@ -39,11 +39,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/XpTransaction/GetById/1
         [HttpGet("GetById/{id}")]
         [Authorize]
-        public IActionResult GetXpTransactionById(uint id)
+        public async Task<IActionResult> GetXpTransactionById(uint id)
         {
             try
             {
-                XpTransactionResponseDto? dto = _xpTransactionService.GetXpTransactionById(id);
+                XpTransactionResponseDto? dto = await _xpTransactionService.GetXpTransactionByIdAsync(id);
                 if (dto != null)
                 {
                     return Ok(dto);
@@ -59,11 +59,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // POST: api/XpTransaction
         [HttpPost]
         [Authorize(Roles = "Admin")]
-        public IActionResult PostXpTransaction([FromBody] CreateXpTransactionDto dto)
+        public async Task<IActionResult> PostXpTransaction([FromBody] CreateXpTransactionDto dto)
         {
             try
             {
-                bool siker = _xpTransactionService.CreateXpTransaction(dto);
+                bool siker = await _xpTransactionService.CreateXpTransactionAsync(dto);
                 if (siker)
                 {
                     return Ok("Az XP tranzakció sikeresen létrejött.");
@@ -78,11 +78,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // PUT: api/XpTransaction/1
         [HttpPut("{id}")]
-        public IActionResult PutXpTransaction(uint id, [FromBody] UpdateXpTransactionDto dto)
+        public async Task<IActionResult> PutXpTransaction(uint id, [FromBody] UpdateXpTransactionDto dto)
         {
             try
             {
-                bool siker = _xpTransactionService.UpdateXpTransaction(id, dto);
+                bool siker = await _xpTransactionService.UpdateXpTransactionAsync(id, dto);
                 if (siker)
                 {
                     return Ok("Az XP tranzakció adatai frissültek.");
@@ -97,11 +97,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // DELETE: api/XpTransaction/1
         [HttpDelete("{id}")]
-        public IActionResult DeleteXpTransaction(uint id)
+        public async Task<IActionResult> DeleteXpTransaction(uint id)
         {
             try
             {
-                bool siker = _xpTransactionService.DeleteXpTransaction(id);
+                bool siker = await _xpTransactionService.DeleteXpTransactionAsync(id);
                 if (siker)
                 {
                     return Ok("Az XP tranzakció sikeresen törölve lett.");
