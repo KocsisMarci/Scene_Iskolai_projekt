@@ -1,9 +1,10 @@
-﻿using Microsoft.EntityFrameworkCore;
-using Scene_WebAPIvegpontok.DTOs;
-using Scene_WebAPIvegpontok.Models;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Scene_WebAPIvegpontok.DTOs;
+using Scene_WebAPIvegpontok.Models;
 
 namespace Scene_WebAPIvegpontok.Services
 {
@@ -16,9 +17,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<BookingResponseDto> GetAllBookings()
+        public async Task<List<BookingResponseDto>> GetAllBookingsAsync()
         {
-            return _context.Bookings
+            return await _context.Bookings
                 .Include(b => b.User)
                 .Select(b => new BookingResponseDto
                 {
@@ -29,12 +30,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = b.Status,
                     CreatedAt = b.CreatedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public BookingResponseDto? GetBookingById(uint id)
+        public async Task<BookingResponseDto?> GetBookingByIdAsync(uint id)
         {
-            return _context.Bookings
+            return await _context.Bookings
                 .Include(b => b.User)
                 .Where(b => b.BookingId == id)
                 .Select(b => new BookingResponseDto
@@ -46,12 +47,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = b.Status,
                     CreatedAt = b.CreatedAt
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public List<BookingResponseDto> GetBookingsByUserId(uint userId)
+        public async Task<List<BookingResponseDto>> GetBookingsByUserIdAsync(uint userId)
         {
-            return _context.Bookings
+            return await _context.Bookings
                 .Include(b => b.User)
                 .Where(b => b.UserId == userId)
                 .Select(b => new BookingResponseDto
@@ -63,13 +64,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = b.Status,
                     CreatedAt = b.CreatedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        // ÚJ: Esemény azonosító alapján történő lekérdezés (Szervezőknek / Adminnak)
-        public List<BookingResponseDto> GetBookingsByEventId(uint eventId)
+        public async Task<List<BookingResponseDto>> GetBookingsByEventIdAsync(uint eventId)
         {
-            return _context.Bookings
+            return await _context.Bookings
                 .Include(b => b.User)
                 .Where(b => b.EventId == eventId)
                 .Select(b => new BookingResponseDto
@@ -81,32 +81,23 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = b.Status,
                     CreatedAt = b.CreatedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public bool CreateBooking(uint userId, CreateBookingDto dto, out string errorMessage, out bool isDuplicate)
+        public async Task<(bool Success, string ErrorMessage, bool IsDuplicate)> CreateBookingAsync(uint userId, CreateBookingDto dto)
         {
-            errorMessage = string.Empty;
-            isDuplicate = false;
-
-            // 1. Esemény létezésének ellenőrzése
-            var eventExists = _context.Events.Any(e => e.EventId == dto.EventId);
+            var eventExists = await _context.Events.AnyAsync(e => e.EventId == dto.EventId);
             if (!eventExists)
             {
-                errorMessage = "A megadott esemény nem található.";
-                return false;
+                return (false, "A megadott esemény nem található.", false);
             }
 
-            // 2. Duplikált jelentkezés megelőzése
-            var alreadyBooked = _context.Bookings.Any(b => b.UserId == userId && b.EventId == dto.EventId);
+            var alreadyBooked = await _context.Bookings.AnyAsync(b => b.UserId == userId && b.EventId == dto.EventId);
             if (alreadyBooked)
             {
-                isDuplicate = true;
-                errorMessage = "Erre az eseményre már regisztráltál korábban!";
-                return false;
+                return (false, "Erre az eseményre már regisztráltál korábban!", true);
             }
 
-            // 3. Mentés az adatbázisba
             var booking = new Booking
             {
                 UserId = userId,
@@ -116,12 +107,13 @@ namespace Scene_WebAPIvegpontok.Services
             };
 
             _context.Bookings.Add(booking);
-            return _context.SaveChanges() > 0;
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, string.Empty, false);
         }
 
-        public bool UpdateBooking(uint id, UpdateBookingDto dto)
+        public async Task<bool> UpdateBookingAsync(uint id, UpdateBookingDto dto)
         {
-            var existingBooking = _context.Bookings.FirstOrDefault(b => b.BookingId == id);
+            var existingBooking = await _context.Bookings.FirstOrDefaultAsync(b => b.BookingId == id);
             if (existingBooking == null)
             {
                 return false;
@@ -129,19 +121,52 @@ namespace Scene_WebAPIvegpontok.Services
 
             existingBooking.Status = dto.Status;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteBooking(uint id)
+        public async Task<bool> DeleteBookingAsync(uint id)
         {
-            var booking = _context.Bookings.FirstOrDefault(b => b.BookingId == id);
+            var booking = await _context.Bookings.FirstOrDefaultAsync(b => b.BookingId == id);
             if (booking == null)
             {
                 return false;
             }
 
             _context.Bookings.Remove(booking);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
+        }
+
+        public async Task<BookingResponseDto?> GetMyBookingByEventIdAsync(uint userId, uint eventId)
+        {
+            return await _context.Bookings
+                .Include(b => b.User)
+                .Where(b => b.UserId == userId && b.EventId == eventId)
+                .Select(b => new BookingResponseDto
+                {
+                    BookingId = b.BookingId,
+                    UserId = b.UserId,
+                    Username = b.User != null ? b.User.Username : null,
+                    EventId = b.EventId,
+                    Status = b.Status,
+                    CreatedAt = b.CreatedAt
+                })
+                .FirstOrDefaultAsync();
+        }
+
+        public async Task<int> GetBookingCountByEventIdAsync(uint eventId)
+        {
+            return await _context.Bookings.CountAsync(b => b.EventId == eventId);
+        }
+
+        public async Task<bool> DeleteBookingByEventIdAsync(uint userId, uint eventId)
+        {
+            var booking = await _context.Bookings
+                .FirstOrDefaultAsync(b => b.UserId == userId && b.EventId == eventId);
+
+            if (booking == null) return false;
+
+            _context.Bookings.Remove(booking);
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }
