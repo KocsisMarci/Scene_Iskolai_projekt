@@ -1,10 +1,14 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Scene_WebAPIvegpontok.Controllers
 {
@@ -22,11 +26,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/Vendor
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult GetAllVendors()
+        public async Task<IActionResult> GetAllVendors()
         {
             try
             {
-                List<VendorResponseDto> list = _vendorService.GetAllVendors();
+                List<VendorResponseDto> list = await _vendorService.GetAllVendorsAsync();
                 return Ok(list);
             }
             catch (Exception ex)
@@ -35,14 +39,54 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // GET: api/Vendor/GetById/1
-        [HttpGet("GetById/{id}")]
+        [HttpGet("type/{vendorType}")]
         [AllowAnonymous]
-        public IActionResult GetVendorById(uint id)
+        public async Task<IActionResult> GetVendorsByType(string vendorType)
         {
             try
             {
-                VendorResponseDto? dto = _vendorService.GetVendorById(id);
+                if (string.IsNullOrWhiteSpace(vendorType))
+                {
+                    return BadRequest("A típus megadása kötelező.");
+                }
+
+                List<VendorResponseDto> list = await _vendorService.GetVendorsByTypeAsync(vendorType);
+                return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba az árusok szűrése során: {ex.Message}");
+            }
+        }
+
+        [HttpGet("search")]
+        [AllowAnonymous]
+        public async Task<IActionResult> SearchVendors([FromQuery] string query)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(query))
+                {
+                    return BadRequest("A keresési kifejezés nem lehet üres.");
+                }
+
+                List<VendorResponseDto> list = await _vendorService.SearchVendorsAsync(query);
+                return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba az árusok keresése során: {ex.Message}");
+            }
+        }
+
+        // GET: api/Vendor/GetById/1
+        [HttpGet("GetById/{id}")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetVendorById(uint id)
+        {
+            try
+            {
+                VendorResponseDto? dto = await _vendorService.GetVendorByIdAsync(id);
                 if (dto != null)
                 {
                     return Ok(dto);
@@ -57,16 +101,21 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // POST: api/Vendor
         [HttpPost]
-        public IActionResult PostVendor([FromBody] CreateVendorDto dto)
+        [Authorize(Roles = "Organizer,Admin")]
+        public async Task<IActionResult> PostVendor([FromBody] CreateVendorDto dto)
         {
             try
             {
-                bool siker = _vendorService.CreateVendor(dto);
+                var (siker, errorMessage, isConflict) = await _vendorService.CreateVendorAsync(dto);
                 if (siker)
                 {
                     return Ok("Az árus/szolgáltató sikeresen létrejött.");
                 }
-                return BadRequest("Nem sikerült elmenteni az árus adatait.");
+                if (isConflict)
+                {
+                    return Conflict(errorMessage);
+                }
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -76,16 +125,25 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // PUT: api/Vendor/1
         [HttpPut("{id}")]
-        public IActionResult PutVendor(uint id, [FromBody] UpdateVendorDto dto)
+        [Authorize(Roles = "Organizer,Admin")]
+        public async Task<IActionResult> PutVendor(uint id, [FromBody] UpdateVendorDto dto)
         {
             try
             {
-                bool siker = _vendorService.UpdateVendor(id, dto);
+                var (siker, errorMessage, isNotFound, isConflict) = await _vendorService.UpdateVendorAsync(id, dto);
                 if (siker)
                 {
                     return Ok("Az árus adatai frissültek.");
                 }
-                return NotFound($"Nincs árus a megadott azonosítóval ({id}), vagy nem sikerült a módosítás.");
+                if (isNotFound)
+                {
+                    return NotFound(errorMessage);
+                }
+                if (isConflict)
+                {
+                    return Conflict(errorMessage);
+                }
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -95,16 +153,25 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // DELETE: api/Vendor/1
         [HttpDelete("{id}")]
-        public IActionResult DeleteVendor(uint id)
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> DeleteVendor(uint id)
         {
             try
             {
-                bool siker = _vendorService.DeleteVendor(id);
+                var (siker, errorMessage, isNotFound, isConflict) = await _vendorService.DeleteVendorAsync(id);
                 if (siker)
                 {
                     return Ok("Az árus sikeresen törölve lett.");
                 }
-                return NotFound($"Nincs árus a megadott azonosítóval: {id}");
+                if (isNotFound)
+                {
+                    return NotFound(errorMessage);
+                }
+                if (isConflict)
+                {
+                    return Conflict(errorMessage);
+                }
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {

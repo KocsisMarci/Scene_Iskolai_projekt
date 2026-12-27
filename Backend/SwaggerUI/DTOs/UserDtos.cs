@@ -50,7 +50,7 @@ namespace Scene_WebAPIvegpontok.DTOs
         public uint UserId { get; set; }
         public string Username { get; set; } = string.Empty;
         public string? DisplayName { get; set; }
-        public int AvatarLevel { get; set; }
+        public uint AvatarLevel { get; set; }
         public uint CurrentXP { get; set; }
         public string? AvatarImageUrl { get; set; }
     }
