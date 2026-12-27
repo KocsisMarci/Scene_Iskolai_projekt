@@ -12,6 +12,7 @@ namespace Scene_WebAPIvegpontok.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
+    [Authorize]
     public class XpTransactionController : ControllerBase
     {
         private readonly XpTransactionService _xpTransactionService;
@@ -23,6 +24,7 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // GET: api/XpTransaction
         [HttpGet]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> GetAllXpTransactions()
         {
             try
@@ -36,7 +38,39 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // GET: api/XpTransaction/GetById/1
+        [HttpGet("my")]
+        [Authorize]
+        public async Task<IActionResult> GetMyXpTransactions()
+        {
+            try
+            {
+                uint currentUserId = this.GetCurrentUserId();
+                List<XpTransactionResponseDto> list = await _xpTransactionService.GetXpTransactionsByUserIdAsync(currentUserId);
+                return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba a saját XP előzmények lekérése során: {ex.Message}");
+            }
+        }
+
+        // GET: api/XpTransaction/user/1 (Csak Admin)
+        [HttpGet("user/{userId}")]
+        [Authorize(Roles = "Admin")]
+        public async Task<IActionResult> GetXpTransactionsByUserId(uint userId)
+        {
+            try
+            {
+                List<XpTransactionResponseDto> list = await _xpTransactionService.GetXpTransactionsByUserIdAsync(userId);
+                return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba a felhasználó XP előzményeinek lekérése során: {ex.Message}");
+            }
+        }
+
+        // GET: api/XpTransaction/GetById/1 (Admin bármelyiket, sima User csak a sajátját)
         [HttpGet("GetById/{id}")]
         [Authorize]
         public async Task<IActionResult> GetXpTransactionById(uint id)
@@ -44,11 +78,20 @@ namespace Scene_WebAPIvegpontok.Controllers
             try
             {
                 XpTransactionResponseDto? dto = await _xpTransactionService.GetXpTransactionByIdAsync(id);
-                if (dto != null)
+                if (dto == null)
                 {
-                    return Ok(dto);
+                    return NotFound($"Nincs XP tranzakció a megadott azonosítóval: {id}");
                 }
-                return NotFound($"Nincs XP tranzakció a megadott azonosítóval: {id}");
+
+                uint currentUserId = this.GetCurrentUserId();
+                bool isAdmin = this.IsAdmin();
+
+                if (!isAdmin && dto.UserId != currentUserId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más felhasználó XP tranzakciójának megtekintésére.");
+                }
+
+                return Ok(dto);
             }
             catch (Exception ex)
             {
@@ -56,19 +99,23 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // POST: api/XpTransaction
+        // POST: api/XpTransaction (Csak Admin)
         [HttpPost]
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> PostXpTransaction([FromBody] CreateXpTransactionDto dto)
         {
             try
             {
-                bool siker = await _xpTransactionService.CreateXpTransactionAsync(dto);
+                var (siker, errorMessage, isNotFound) = await _xpTransactionService.CreateXpTransactionAsync(dto);
                 if (siker)
                 {
                     return Ok("Az XP tranzakció sikeresen létrejött.");
                 }
-                return BadRequest("Nem sikerült elmenteni az XP tranzakciót.");
+                if (isNotFound)
+                {
+                    return NotFound(errorMessage);
+                }
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -76,18 +123,23 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // PUT: api/XpTransaction/1
+        // PUT: api/XpTransaction/1 (Csak Admin)
         [HttpPut("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> PutXpTransaction(uint id, [FromBody] UpdateXpTransactionDto dto)
         {
             try
             {
-                bool siker = await _xpTransactionService.UpdateXpTransactionAsync(id, dto);
+                var (siker, errorMessage, isNotFound) = await _xpTransactionService.UpdateXpTransactionAsync(id, dto);
                 if (siker)
                 {
                     return Ok("Az XP tranzakció adatai frissültek.");
                 }
-                return NotFound($"Nincs XP tranzakció a megadott azonosítóval ({id}), vagy nem sikerült a módosítás.");
+                if (isNotFound)
+                {
+                    return NotFound(errorMessage);
+                }
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -95,8 +147,9 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // DELETE: api/XpTransaction/1
+        // DELETE: api/XpTransaction/1 (Csak Admin)
         [HttpDelete("{id}")]
+        [Authorize(Roles = "Admin")]
         public async Task<IActionResult> DeleteXpTransaction(uint id)
         {
             try

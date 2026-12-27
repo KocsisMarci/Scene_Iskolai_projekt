@@ -22,6 +22,26 @@ namespace Scene_WebAPIvegpontok.Services
         {
             return await _context.XpTransactions
                 .Include(x => x.User)
+                .OrderByDescending(x => x.CreatedAt)
+                .Select(x => new XpTransactionResponseDto
+                {
+                    TransactionId = x.TransactionId,
+                    UserId = x.UserId,
+                    Username = x.User != null ? x.User.Username : null,
+                    Amount = x.Amount,
+                    Reason = x.Reason,
+                    ReferenceId = x.ReferenceId,
+                    CreatedAt = x.CreatedAt
+                })
+                .ToListAsync();
+        }
+
+        public async Task<List<XpTransactionResponseDto>> GetXpTransactionsByUserIdAsync(uint userId)
+        {
+            return await _context.XpTransactions
+                .Include(x => x.User)
+                .Where(x => x.UserId == userId)
+                .OrderByDescending(x => x.CreatedAt)
                 .Select(x => new XpTransactionResponseDto
                 {
                     TransactionId = x.TransactionId,
@@ -53,42 +73,99 @@ namespace Scene_WebAPIvegpontok.Services
                 .FirstOrDefaultAsync();
         }
 
-        public async Task<bool> CreateXpTransactionAsync(CreateXpTransactionDto dto)
+        public async Task<(bool Success, string ErrorMessage, bool IsNotFound)> CreateXpTransactionAsync(CreateXpTransactionDto dto)
         {
+            if (dto.Amount == 0)
+            {
+                return (false, "Az XP összeg (Amount) nem lehet 0.", false);
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.Reason))
+            {
+                return (false, "Az XP tranzakció okának (Reason) megadása kötelező.", false);
+            }
+
+            var user = await _context.Users.FirstOrDefaultAsync(u => u.UserId == dto.UserId);
+            if (user == null)
+            {
+                return (false, "A megadott felhasználó nem található.", true);
+            }
+
+            var now = DateTime.UtcNow;
             var transaction = new XpTransaction
             {
                 UserId = dto.UserId,
                 Amount = dto.Amount,
-                Reason = dto.Reason,
+                Reason = dto.Reason.Trim(),
                 ReferenceId = dto.ReferenceId,
-                CreatedAt = DateTime.UtcNow
+                CreatedAt = now
             };
 
+            // User XP egyenleg szinkronizálása (0 alá nem mehet)
+            long updatedXp = (long)user.CurrentXP + dto.Amount;
+            user.CurrentXP = (uint)Math.Max(0, updatedXp);
+            user.UpdatedAt = now;
+
             _context.XpTransactions.Add(transaction);
-            return await _context.SaveChangesAsync() > 0;
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, saved ? string.Empty : "Nem sikerült elmenteni az XP tranzakciót.", false);
         }
 
-        public async Task<bool> UpdateXpTransactionAsync(uint id, UpdateXpTransactionDto dto)
+        public async Task<(bool Success, string ErrorMessage, bool IsNotFound)> UpdateXpTransactionAsync(uint id, UpdateXpTransactionDto dto)
         {
-            var existing = await _context.XpTransactions.FirstOrDefaultAsync(x => x.TransactionId == id);
+            if (dto.Amount == 0)
+            {
+                return (false, "Az XP összeg (Amount) nem lehet 0.", false);
+            }
+
+            if (string.IsNullOrWhiteSpace(dto.Reason))
+            {
+                return (false, "Az XP tranzakció okának (Reason) megadása kötelező.", false);
+            }
+
+            var existing = await _context.XpTransactions
+                .Include(x => x.User)
+                .FirstOrDefaultAsync(x => x.TransactionId == id);
+
+            if (existing == null)
+            {
+                return (false, $"Nincs XP tranzakció a megadott azonosítóval: {id}", true);
+            }
+
+            // Különbözet jóváírása/levonása a User.CurrentXP mezőn
+            if (existing.User != null)
+            {
+                long delta = (long)dto.Amount - existing.Amount;
+                long updatedXp = (long)existing.User.CurrentXP + delta;
+                existing.User.CurrentXP = (uint)Math.Max(0, updatedXp);
+                existing.User.UpdatedAt = DateTime.UtcNow;
+            }
+
+            existing.Amount = dto.Amount;
+            existing.Reason = dto.Reason.Trim();
+            existing.ReferenceId = dto.ReferenceId;
+
+            bool saved = await _context.SaveChangesAsync() > 0;
+            return (saved, saved ? string.Empty : "Nem sikerült a módosítás.", false);
+        }
+
+        public async Task<bool> DeleteXpTransactionAsync(uint id)
+        {
+            var existing = await _context.XpTransactions
+                .Include(x => x.User)
+                .FirstOrDefaultAsync(x => x.TransactionId == id);
+
             if (existing == null)
             {
                 return false;
             }
 
-            existing.Amount = dto.Amount;
-            existing.Reason = dto.Reason;
-            existing.ReferenceId = dto.ReferenceId;
-
-            return await _context.SaveChangesAsync() > 0;
-        }
-
-        public async Task<bool> DeleteXpTransactionAsync(uint id)
-        {
-            var existing = await _context.XpTransactions.FirstOrDefaultAsync(x => x.TransactionId == id);
-            if (existing == null)
+            // Tranzakció hatásának visszavonása a User.CurrentXP mezőn
+            if (existing.User != null)
             {
-                return false;
+                long updatedXp = (long)existing.User.CurrentXP - existing.Amount;
+                existing.User.CurrentXP = (uint)Math.Max(0, updatedXp);
+                existing.User.UpdatedAt = DateTime.UtcNow;
             }
 
             _context.XpTransactions.Remove(existing);
