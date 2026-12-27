@@ -4,6 +4,7 @@ using Scene_WebAPIvegpontok.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
 using static Scene_WebAPIvegpontok.DTOs.EventPhotoDtos;
 
 namespace Scene_WebAPIvegpontok.Services
@@ -17,9 +18,9 @@ namespace Scene_WebAPIvegpontok.Services
             _context = context;
         }
 
-        public List<EventPhotoResponseDto> GetAllEventPhotos()
+        public async Task<List<EventPhotoResponseDto>> GetAllEventPhotosAsync()
         {
-            return _context.EventPhotos
+            return await _context.EventPhotos
                 .Include(p => p.User)
                 .Select(p => new EventPhotoResponseDto
                 {
@@ -32,12 +33,12 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = p.Status,
                     UploadedAt = p.UploadedAt
                 })
-                .ToList();
+                .ToListAsync();
         }
 
-        public EventPhotoResponseDto? GetEventPhotoById(uint id)
+        public async Task<EventPhotoResponseDto?> GetEventPhotoByIdAsync(uint id)
         {
-            return _context.EventPhotos
+            return await _context.EventPhotos
                 .Include(p => p.User)
                 .Where(p => p.PhotoId == id)
                 .Select(p => new EventPhotoResponseDto
@@ -51,10 +52,10 @@ namespace Scene_WebAPIvegpontok.Services
                     Status = p.Status,
                     UploadedAt = p.UploadedAt
                 })
-                .FirstOrDefault();
+                .FirstOrDefaultAsync();
         }
 
-        public bool CreateEventPhoto(CreateEventPhotoDto dto)
+        public async Task<bool> CreateEventPhotoAsync(CreateEventPhotoDto dto)
         {
             var eventPhoto = new EventPhoto
             {
@@ -63,16 +64,16 @@ namespace Scene_WebAPIvegpontok.Services
                 ImageUrl = dto.ImageUrl,
                 XPAwarded = 0,
                 Status = "Pending",
-                UploadedAt = DateTime.Now
+                UploadedAt = DateTime.UtcNow
             };
 
             _context.EventPhotos.Add(eventPhoto);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool UpdateEventPhoto(uint id, UpdateEventPhotoDto dto)
+        public async Task<bool> UpdateEventPhotoAsync(uint id, UpdateEventPhotoDto dto)
         {
-            var existingPhoto = _context.EventPhotos.FirstOrDefault(p => p.PhotoId == id);
+            var existingPhoto = await _context.EventPhotos.FirstOrDefaultAsync(p => p.PhotoId == id);
             if (existingPhoto == null)
             {
                 return false;
@@ -81,19 +82,19 @@ namespace Scene_WebAPIvegpontok.Services
             existingPhoto.XPAwarded = dto.XPAwarded;
             existingPhoto.Status = dto.Status;
 
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
 
-        public bool DeleteEventPhoto(uint id)
+        public async Task<bool> DeleteEventPhotoAsync(uint id)
         {
-            var photo = _context.EventPhotos.FirstOrDefault(p => p.PhotoId == id);
+            var photo = await _context.EventPhotos.FirstOrDefaultAsync(p => p.PhotoId == id);
             if (photo == null)
             {
                 return false;
             }
 
             _context.EventPhotos.Remove(photo);
-            return _context.SaveChanges() > 0;
+            return await _context.SaveChangesAsync() > 0;
         }
     }
 }

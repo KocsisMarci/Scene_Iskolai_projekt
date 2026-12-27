@@ -5,6 +5,7 @@ using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using static Scene_WebAPIvegpontok.DTOs.EventPhotoDtos;
 
 namespace Scene_WebAPIvegpontok.Controllers
@@ -23,11 +24,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/EventPhoto
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult GetAllEventPhotos()
+        public async Task<IActionResult> GetAllEventPhotos()
         {
             try
             {
-                List<EventPhotoResponseDto> photos = _eventPhotoService.GetAllEventPhotos();
+                List<EventPhotoResponseDto> photos = await _eventPhotoService.GetAllEventPhotosAsync();
                 return Ok(photos);
             }
             catch (Exception ex)
@@ -39,11 +40,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/EventPhoto/GetById/1
         [HttpGet("GetById/{id}")]
         [AllowAnonymous]
-        public IActionResult GetEventPhotoById(uint id)
+        public async Task<IActionResult> GetEventPhotoById(uint id)
         {
             try
             {
-                EventPhotoResponseDto? photo = _eventPhotoService.GetEventPhotoById(id);
+                EventPhotoResponseDto? photo = await _eventPhotoService.GetEventPhotoByIdAsync(id);
                 if (photo != null)
                 {
                     return Ok(photo);
@@ -59,11 +60,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // POST: api/EventPhoto
         [HttpPost]
         [Authorize]
-        public IActionResult PostEventPhoto([FromBody] CreateEventPhotoDto dto)
+        public async Task<IActionResult> PostEventPhoto([FromBody] CreateEventPhotoDto dto)
         {
             try
             {
-                bool siker = _eventPhotoService.CreateEventPhoto(dto);
+                bool siker = await _eventPhotoService.CreateEventPhotoAsync(dto);
                 if (siker)
                 {
                     return Ok("A kép feltöltése sikeresen megtörtént (jóváhagyásra vár).");
@@ -79,11 +80,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // PUT: api/EventPhoto/1
         [HttpPut("{id}")]
         [Authorize(Roles = "Organizer,Admin")]
-        public IActionResult PutEventPhoto(uint id, [FromBody] UpdateEventPhotoDto dto)
+        public async Task<IActionResult> PutEventPhoto(uint id, [FromBody] UpdateEventPhotoDto dto)
         {
             try
             {
-                bool siker = _eventPhotoService.UpdateEventPhoto(id, dto);
+                bool siker = await _eventPhotoService.UpdateEventPhotoAsync(id, dto);
                 if (siker)
                 {
                     return Ok("A kép állapota és XP értéke sikeresen frissült.");
@@ -98,11 +99,11 @@ namespace Scene_WebAPIvegpontok.Controllers
 
         // DELETE: api/EventPhoto/1
         [HttpDelete("{id}")]
-        public IActionResult DeleteEventPhoto(uint id)
+        public async Task<IActionResult> DeleteEventPhoto(uint id)
         {
             try
             {
-                bool siker = _eventPhotoService.DeleteEventPhoto(id);
+                bool siker = await _eventPhotoService.DeleteEventPhotoAsync(id);
                 if (siker)
                 {
                     return Ok("A kép sikeresen törölve lett.");
