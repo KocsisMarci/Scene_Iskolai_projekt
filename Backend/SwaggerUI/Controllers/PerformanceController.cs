@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Scene_WebAPIvegpontok.DTOs;
 using Scene_WebAPIvegpontok.Services;
+using System;
+using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace Scene_WebAPIvegpontok.Controllers
 {
@@ -20,11 +23,11 @@ namespace Scene_WebAPIvegpontok.Controllers
         // GET: api/Performance
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult GetAllPerformances()
+        public async Task<IActionResult> GetAllPerformances()
         {
             try
             {
-                List<PerformanceResponseDto> list = _performanceService.GetAllPerformances();
+                List<PerformanceResponseDto> list = await _performanceService.GetAllPerformancesAsync();
                 return Ok(list);
             }
             catch (Exception ex)
@@ -33,14 +36,44 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // GET: api/Performance/GetById/1
-        [HttpGet("GetById/{id}")]
+        [HttpGet("event/{eventId}")]
         [AllowAnonymous]
-        public IActionResult GetPerformanceById(uint id)
+        public async Task<IActionResult> GetPerformancesByEventId(uint eventId)
         {
             try
             {
-                PerformanceResponseDto? dto = _performanceService.GetPerformanceById(id);
+                List<PerformanceResponseDto> list = await _performanceService.GetPerformancesByEventIdAsync(eventId);
+                return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba az esemény programjának lekérése során: {ex.Message}");
+            }
+        }
+
+        [HttpGet("artist/{artistId}")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetPerformancesByArtistId(uint artistId)
+        {
+            try
+            {
+                List<PerformanceResponseDto> list = await _performanceService.GetPerformancesByArtistIdAsync(artistId);
+                return Ok(list);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba az előadó fellépéseinek lekérése során: {ex.Message}");
+            }
+        }
+
+        // GET: api/Performance/GetById/1
+        [HttpGet("GetById/{id}")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetPerformanceById(uint id)
+        {
+            try
+            {
+                PerformanceResponseDto? dto = await _performanceService.GetPerformanceByIdAsync(id);
                 if (dto != null)
                 {
                     return Ok(dto);
@@ -53,19 +86,39 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // POST: api/Performance
+        // POST: api/Performance (Csak a saját eseményhez tartozó Organizer vagy Admin)
         [HttpPost]
         [Authorize(Roles = "Organizer,Admin")]
-        public IActionResult PostPerformance([FromBody] CreatePerformanceDto dto)
+        public async Task<IActionResult> PostPerformance([FromBody] CreatePerformanceDto dto)
         {
             try
             {
-                bool siker = _performanceService.CreatePerformance(dto);
+                uint? organizerId = await _performanceService.GetEventOrganizerIdAsync(dto.EventId);
+                if (organizerId == null)
+                {
+                    return NotFound("A megadott esemény nem található.");
+                }
+
+                uint currentUserId = this.GetCurrentUserId();
+                bool isAdmin = this.IsAdmin();
+
+                if (!isAdmin && organizerId.Value != currentUserId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más szervező eseményéhez fellépést hozzáadni.");
+                }
+
+                var (siker, errorMessage, isConflict) = await _performanceService.CreatePerformanceAsync(dto);
                 if (siker)
                 {
                     return Ok("A fellépés sikeresen létrejött.");
                 }
-                return BadRequest("Nem sikerült elmenteni a fellépést.");
+
+                if (isConflict)
+                {
+                    return Conflict(errorMessage);
+                }
+
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -73,18 +126,40 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // PUT: api/Performance/1
+        // PUT: api/Performance/1 (Csak a saját eseményhez tartozó Organizer vagy Admin)
         [HttpPut("{id}")]
-        public IActionResult PutPerformance(uint id, [FromBody] UpdatePerformanceDto dto)
+        [Authorize(Roles = "Organizer,Admin")]
+        public async Task<IActionResult> PutPerformance(uint id, [FromBody] UpdatePerformanceDto dto)
         {
             try
             {
-                bool siker = _performanceService.UpdatePerformance(id, dto);
+                PerformanceResponseDto? existing = await _performanceService.GetPerformanceByIdAsync(id);
+                if (existing == null)
+                {
+                    return NotFound($"Nincs fellépés a megadott azonosítóval: {id}");
+                }
+
+                uint? organizerId = await _performanceService.GetEventOrganizerIdAsync(existing.EventId);
+                uint currentUserId = this.GetCurrentUserId();
+                bool isAdmin = this.IsAdmin();
+
+                if (!isAdmin && organizerId != currentUserId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más szervező eseményének fellépéseit módosítani.");
+                }
+
+                var (siker, errorMessage, isConflict) = await _performanceService.UpdatePerformanceAsync(id, dto);
                 if (siker)
                 {
                     return Ok("A fellépés adatai frissültek.");
                 }
-                return NotFound($"Nincs fellépés a megadott azonosítóval ({id}), vagy nem sikerült a módosítás.");
+
+                if (isConflict)
+                {
+                    return Conflict(errorMessage);
+                }
+
+                return BadRequest(errorMessage);
             }
             catch (Exception ex)
             {
@@ -92,18 +167,34 @@ namespace Scene_WebAPIvegpontok.Controllers
             }
         }
 
-        // DELETE: api/Performance/1
+        // DELETE: api/Performance/1 (Csak a saját eseményhez tartozó Organizer vagy Admin)
         [HttpDelete("{id}")]
-        public IActionResult DeletePerformance(uint id)
+        [Authorize(Roles = "Organizer,Admin")]
+        public async Task<IActionResult> DeletePerformance(uint id)
         {
             try
             {
-                bool siker = _performanceService.DeletePerformance(id);
+                PerformanceResponseDto? existing = await _performanceService.GetPerformanceByIdAsync(id);
+                if (existing == null)
+                {
+                    return NotFound($"Nincs fellépés a megadott azonosítóval: {id}");
+                }
+
+                uint? organizerId = await _performanceService.GetEventOrganizerIdAsync(existing.EventId);
+                uint currentUserId = this.GetCurrentUserId();
+                bool isAdmin = this.IsAdmin();
+
+                if (!isAdmin && organizerId != currentUserId)
+                {
+                    return StatusCode(StatusCodes.Status403Forbidden, "Nincs jogosultságod más szervező eseményéről fellépést törölni.");
+                }
+
+                bool siker = await _performanceService.DeletePerformanceAsync(id);
                 if (siker)
                 {
                     return Ok("A fellépés sikeresen törölve lett.");
                 }
-                return NotFound($"Nincs fellépés a megadott azonosítóval: {id}");
+                return BadRequest("Nem sikerült a fellépés törlése.");
             }
             catch (Exception ex)
             {
