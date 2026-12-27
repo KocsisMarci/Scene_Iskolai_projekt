@@ -165,5 +165,20 @@ namespace Scene_WebAPIvegpontok.Controllers
                 return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba a törlés során: {ex.Message}");
             }
         }
+
+        [HttpGet("event/{eventId}/attendees")]
+        [AllowAnonymous]
+        public async Task<IActionResult> GetAttendeesByEventId(uint eventId)
+        {
+            try
+            {
+                List<BookingAttendeeDto> attendees = await _bookingService.GetAttendeesByEventIdAsync(eventId);
+                return Ok(attendees);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, $"Hiba a jelentkezők listájának lekérése során: {ex.Message}");
+            }
+        }
     }
 }

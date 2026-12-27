@@ -29,4 +29,11 @@ namespace Scene_WebAPIvegpontok.DTOs
         public string Status { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
     }
+
+    // Publikus válasz objektum: csak a jelentkezők felhasználóneve és státusza
+    public class BookingAttendeeDto
+    {
+        public string Username { get; set; } = string.Empty;
+        public string Status { get; set; } = string.Empty;
+    }
 }

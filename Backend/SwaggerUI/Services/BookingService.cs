@@ -168,5 +168,18 @@ namespace Scene_WebAPIvegpontok.Services
             _context.Bookings.Remove(booking);
             return await _context.SaveChangesAsync() > 0;
         }
+
+        public async Task<List<BookingAttendeeDto>> GetAttendeesByEventIdAsync(uint eventId)
+        {
+            return await _context.Bookings
+                .Include(b => b.User)
+                .Where(b => b.EventId == eventId && b.User != null)
+                .Select(b => new BookingAttendeeDto
+                {
+                    Username = b.User!.Username,
+                    Status = b.Status
+                })
+                .ToListAsync();
+        }
     }
 }
