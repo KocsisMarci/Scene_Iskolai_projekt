@@ -32,7 +32,7 @@ namespace Scene_WebAPIvegpontok.Services
 
             if (!string.IsNullOrWhiteSpace(location))
             {
-                query = query.Where(e => e.Location.ToLower().Contains(location.ToLower()));
+                query = query.Where(e => e.Location != null && e.Location.ToLower().Contains(location.ToLower()));
             }
 
             if (!string.IsNullOrWhiteSpace(search))
