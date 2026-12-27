@@ -34,7 +34,9 @@
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
         public string? Category { get; set; }
-        public string Status { get; set; } = "Published";
+        public uint? MaxCapacity { get; set; }
+        public int CurrentAttendeesCount { get; set; }
+        public string Status { get; set; } = string.Empty;
         public string? CoverImageUrl { get; set; }
     }
 }

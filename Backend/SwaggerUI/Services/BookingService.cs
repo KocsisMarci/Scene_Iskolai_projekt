@@ -86,16 +86,32 @@ namespace Scene_WebAPIvegpontok.Services
 
         public async Task<(bool Success, string ErrorMessage, bool IsDuplicate)> CreateBookingAsync(uint userId, CreateBookingDto dto)
         {
-            var eventExists = await _context.Events.AnyAsync(e => e.EventId == dto.EventId);
-            if (!eventExists)
+            var targetEvent = await _context.Events.FirstOrDefaultAsync(e => e.EventId == dto.EventId);
+            if (targetEvent == null)
             {
                 return (false, "A megadott esemény nem található.", false);
             }
 
+            if (targetEvent.Status == "Cancelled")
+            {
+                return (false, "Ez az esemény sajnos elmarad, már nem lehet rá jelentkezni.", false);
+            }
+
+            // 2. Duplikált jelentkezés megelőzése
             var alreadyBooked = await _context.Bookings.AnyAsync(b => b.UserId == userId && b.EventId == dto.EventId);
             if (alreadyBooked)
             {
                 return (false, "Erre az eseményre már regisztráltál korábban!", true);
+            }
+
+            // 3. Férőhely (MaxCapacity) ellenőrzése (ha 0, akkor korlátlan)
+            if (targetEvent.MaxCapacity > 0)
+            {
+                var currentCount = await _context.Bookings.CountAsync(b => b.EventId == dto.EventId);
+                if (currentCount >= targetEvent.MaxCapacity)
+                {
+                    return (false, "Sajnos ez az esemény már megtelt.", false);
+                }
             }
 
             var booking = new Booking
