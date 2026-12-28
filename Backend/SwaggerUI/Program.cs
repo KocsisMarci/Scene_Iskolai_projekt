@@ -108,6 +108,7 @@ builder.Services.AddScoped<XpTransactionService>();
 
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddHttpClient<ImageModerationService>();
 
 // 5. Swagger beállítása Bearer Token támogatással
 builder.Services.AddSwaggerGen(c =>

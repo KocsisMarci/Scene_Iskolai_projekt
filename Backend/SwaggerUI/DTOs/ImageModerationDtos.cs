@@ -1,8 +1,6 @@
-﻿using System.Collections.Generic;
-
-namespace Scene_WebAPIvegpontok.DTOs
+﻿namespace Scene_WebAPIvegpontok.DTOs
 {
-    public class ImageModerationDtos
+    public class ImageModerationResultDto
     {
         public bool IsSafe { get; set; }
         public bool Flagged { get; set; }
