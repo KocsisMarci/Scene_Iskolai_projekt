@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using Tesseract;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -17,6 +18,8 @@ namespace Scene_WebAPIvegpontok.Services
     {
         private readonly HttpClient _httpClient;
         private readonly string? _apiKey;
+        private readonly string? _sightengineUser;
+        private readonly string? _sightengineSecret;
 
         private const long MaxFileSizeBytes = 10 * 1024 * 1024; // 10 MB
         private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
@@ -32,6 +35,8 @@ namespace Scene_WebAPIvegpontok.Services
         {
             _httpClient = httpClient;
             _apiKey = configuration["OpenAI:ApiKey"];
+            _sightengineUser = configuration["Sightengine:ApiUser"];
+            _sightengineSecret = configuration["Sightengine:ApiSecret"];
         }
 
         public async Task<(bool Success, ImageModerationResultDto? Result, string ErrorMessage, bool IsBadRequest)> ModerateImageAsync(IFormFile? file)
@@ -60,17 +65,29 @@ namespace Scene_WebAPIvegpontok.Services
             string dataUrl = $"data:{normalizedMime};base64,{base64Image}";
 
             // 3. OpenAI Moderation API kérés összeállítása
+            string? extractedText = null;
+            using (var engine = new TesseractEngine(@"./tessdata", "eng+hun", EngineMode.Default))
+            using (var img = Pix.LoadFromMemory(fileBytes))
+            using (var page = engine.Process(img))
+            {
+                extractedText = page.GetText()?.Trim();
+                Console.WriteLine($"[OCR]: '{extractedText}'");
+            }
+
+            var inputItems = new List<object>
+            {
+                new { type = "image_url", image_url = new { url = dataUrl } }
+            };
+
+            if (!string.IsNullOrWhiteSpace(extractedText))
+            {
+                inputItems.Add(new { type = "text", text = extractedText });
+            }
+
             var requestBody = new
             {
                 model = "omni-moderation-latest",
-                input = new object[]
-                {
-                    new
-                    {
-                        type = "image_url",
-                        image_url = new { url = dataUrl }
-                    }
-                }
+                input = inputItems
             };
 
             string jsonPayload = JsonSerializer.Serialize(requestBody);
@@ -117,14 +134,61 @@ namespace Scene_WebAPIvegpontok.Services
                 }
             }
 
+            var customThresholds = new Dictionary<string, double>
+            {
+                ["sexual"] = 0.30,
+                ["violence"] = 0.25,
+                ["violence/graphic"] = 0.15,
+                ["self-harm"] = 0.10,
+                ["self-harm/intent"] = 0.08,
+                ["self-harm/instructions"] = 0.10,
+                ["illicit"] = 0.25,
+                ["illicit/violent"] = 0.15,
+                // Újak a sértő / fenyegető szövegekhez:
+                ["harassment"] = 0.25,
+                ["harassment/threatening"] = 0.15,
+                ["hate"] = 0.25,
+                ["hate/threatening"] = 0.15
+            };
+
+            var customFlaggedCategories = new List<string>(flaggedCategories);
+
+            foreach (var (category, threshold) in customThresholds)
+            {
+                if (categoryScores.TryGetValue(category, out double score) && score >= threshold)
+                {
+                    if (!customFlaggedCategories.Contains(category))
+                    {
+                        customFlaggedCategories.Add(category);
+                    }
+                }
+            }
+
+            // Sightengine kiegészítő ellenőrzés (fegyver, kés, drog, gyógyszer, félmeztelenség)
+            var (seFlagged, seScores) = await CheckSightengineAsync(fileBytes, file.FileName, normalizedMime);
+
+            foreach (var kv in seScores)
+            {
+                categoryScores[kv.Key] = kv.Value;
+            }
+            foreach (var cat in seFlagged)
+            {
+                if (!customFlaggedCategories.Contains(cat))
+                {
+                    customFlaggedCategories.Add(cat);
+                }
+            }
+
+            bool isUnsafe = flagged || customFlaggedCategories.Count > 0;
+
             var resultDto = new ImageModerationResultDto
             {
-                IsSafe = !flagged,
-                Flagged = flagged,
-                FlaggedCategories = flaggedCategories,
+                IsSafe = !isUnsafe,
+                Flagged = isUnsafe,
+                FlaggedCategories = customFlaggedCategories,
                 CategoryScores = categoryScores,
-                Message = flagged
-                    ? $"A kép nem megfelelő tartalmat tartalmaz ({string.Join(", ", flaggedCategories)})."
+                Message = isUnsafe
+                    ? $"A kép nem megfelelő tartalmat tartalmaz ({string.Join(", ", customFlaggedCategories)})."
                     : "A kép átment az automatikus ellenőrzésen."
             };
 
@@ -177,6 +241,94 @@ namespace Scene_WebAPIvegpontok.Services
 
             string normalizedMime = isJpeg ? "image/jpeg" : isPng ? "image/png" : "image/webp";
             return (true, string.Empty, normalizedMime);
+        }
+
+        private async Task<(List<string> Flagged, Dictionary<string, double> Scores)> CheckSightengineAsync(
+    byte[] fileBytes, string fileName, string mimeType)
+        {
+            var flagged = new List<string>();
+            var scores = new Dictionary<string, double>();
+
+            if (string.IsNullOrWhiteSpace(_sightengineUser) || string.IsNullOrWhiteSpace(_sightengineSecret))
+            {
+                return (flagged, scores);
+            }
+
+            using var form = new MultipartFormDataContent();
+            var fileContent = new ByteArrayContent(fileBytes);
+            fileContent.Headers.ContentType = new MediaTypeHeaderValue(mimeType);
+
+            form.Add(fileContent, "media", fileName);
+            form.Add(new StringContent("nudity-2.1,weapon,recreational_drug,medical"), "models");
+            form.Add(new StringContent(_sightengineUser), "api_user");
+            form.Add(new StringContent(_sightengineSecret), "api_secret");
+
+            using HttpResponseMessage response = await _httpClient.PostAsync("https://api.sightengine.com/1.0/check.json", form);
+            if (!response.IsSuccessStatusCode)
+            {
+                return (flagged, scores);
+            }
+
+            string json = await response.Content.ReadAsStringAsync();
+            using JsonDocument doc = JsonDocument.Parse(json);
+            JsonElement root = doc.RootElement;
+
+            // Fegyverek (lőfegyver és kés)
+            if (root.TryGetProperty("weapon", out JsonElement weaponEl) &&
+                weaponEl.TryGetProperty("classes", out JsonElement wClasses))
+            {
+                if (wClasses.TryGetProperty("firearm", out JsonElement firearmEl) && firearmEl.TryGetDouble(out double firearm))
+                {
+                    scores["sightengine:firearm"] = Math.Round(firearm, 4);
+                    if (firearm >= 0.40) flagged.Add("sightengine:firearm");
+                }
+                if (wClasses.TryGetProperty("knife", out JsonElement knifeEl) && knifeEl.TryGetDouble(out double knife))
+                {
+                    scores["sightengine:knife"] = Math.Round(knife, 4);
+                    if (knife >= 0.40) flagged.Add("sightengine:knife");
+                }
+            }
+
+            // Drogok (fű, illegális szerek)
+            if (root.TryGetProperty("recreational_drug", out JsonElement drugEl) &&
+                drugEl.TryGetProperty("prob", out JsonElement drugProbEl) &&
+                drugProbEl.TryGetDouble(out double drugProb))
+            {
+                scores["sightengine:recreational_drug"] = Math.Round(drugProb, 4);
+                if (drugProb >= 0.40) flagged.Add("sightengine:recreational_drug");
+            }
+
+            // Gyógyszerek / tabletták (nem kerül plusz műveletbe a recreational_drug mellett)
+            if (root.TryGetProperty("medical", out JsonElement medEl) &&
+                medEl.TryGetProperty("prob", out JsonElement medProbEl) &&
+                medProbEl.TryGetDouble(out double medProb))
+            {
+                scores["sightengine:medical"] = Math.Round(medProb, 4);
+                if (medProb >= 0.40) flagged.Add("sightengine:medical");
+            }
+
+            // Meztelenség / félmeztelenség
+            if (root.TryGetProperty("nudity", out JsonElement nudityEl))
+            {
+                var nudityThresholds = new Dictionary<string, double>
+                {
+                    ["sexual_activity"] = 0.30,
+                    ["sexual_display"] = 0.30,
+                    ["erotica"] = 0.35,
+                    ["very_suggestive"] = 0.50
+                };
+
+                foreach (var (key, threshold) in nudityThresholds)
+                {
+                    if (nudityEl.TryGetProperty(key, out JsonElement val) && val.TryGetDouble(out double score))
+                    {
+                        scores[$"sightengine:{key}"] = Math.Round(score, 4);
+                        if (score >= threshold) flagged.Add($"sightengine:{key}");
+                    }
+                }
+            }
+
+            return (flagged, scores);
         }
     }
 }
