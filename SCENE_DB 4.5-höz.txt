@@ -1,0 +1,15 @@
+Sziasztok. Néhány információ:
+Amikor letöltitek és kibontjátok, akkor elérési útnak pl C:\l-t vagy valami hasonló egyszerűt adjatok meg, mert nekem már az előzőt sem tudta normálisan megnyitni ha az ajánlott módon bontottam ki.
+A portot 3307-ről 3306-ra állítsátok át, gondolom Nektek azon fut a xampp.
+Ha esetleg tesztelnétek képet, vagy videót, akkor xamppban tudtok ilyet csinálni
+INSERT INTO eventphotos (UserId, EventId, ImageUrl, XPAwarded, Status, UploadedAt)
+VALUES (3, 4, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/b4/Fireworks_on_New_Year%27s_Eve_in_a_small_Swabian_village_%281%29%2C_brightened.jpg/1280px-Fireworks_on_New_Year%27s_Eve_in_a_small_Swabian_village_%281%29%2C_brightened.jpg?utm_source=en.wikipedia.org&utm_campaign=index&utm_content=thumbnail', 0, 'Pending', NOW());
+Vagy ha videó:
+/*https://www.w3schools.com/html/mov_bbb.mp4*/
+
+/*Ha esetleg nem lenne jó a kép akkor itt van:
+https://bloximages.newyork1.vip.townnews.com/ninertimes.com/content/tncms/assets/v3/editorial/3/15/3155bdaf-b9d7-55a8-8a93-43b821752eaf/5d520a5b57455.image.jpg?resize=710%2C500
+*/
+
+Ez az ellenőrzés nyilván AI után van, de asszem így beszéltük meg.
+Boldog új évet!
